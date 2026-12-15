@@ -23,6 +23,9 @@ target_compile_features(lodestone_options INTERFACE cxx_std_20)
 
 if(MSVC)
     target_compile_options(lodestone_options INTERFACE /W4 /permissive- /utf-8)
+    # MSVC marks portable C functions such as std::getenv as "unsafe" in favour
+    # of its own _s variants; Lodestone stays with the standard ones.
+    target_compile_definitions(lodestone_options INTERFACE _CRT_SECURE_NO_WARNINGS)
     # /fp:precise is MSVC's default and never fuses a*b+c into one rounding
     # unless /fp:contract is given; stated here so it is not changed by accident.
     target_compile_options(lodestone_options INTERFACE /fp:precise)
@@ -61,9 +64,27 @@ endif()
 
 add_library(lodestone_core
     src/build_info.cpp
+    src/cpu_features.cpp
+    src/distance.cpp
+    src/distance_scalar.cpp
 )
 target_include_directories(lodestone_core PUBLIC include)
 target_link_libraries(lodestone_core PUBLIC lodestone_options)
+
+# x86-64 gets AVX2 and AVX-512 kernels, each in its own file compiled for its
+# instruction set and chosen at run time. Other targets (and WebAssembly) use
+# the scalar kernels, which give the same results.
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+    target_sources(lodestone_core PRIVATE src/distance_avx2.cpp src/distance_avx512.cpp)
+    target_compile_definitions(lodestone_core PRIVATE LODESTONE_X86=1)
+    if(MSVC)
+        set_source_files_properties(src/distance_avx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2")
+        set_source_files_properties(src/distance_avx512.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX512")
+    else()
+        set_source_files_properties(src/distance_avx2.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-mfma")
+        set_source_files_properties(src/distance_avx512.cpp PROPERTIES COMPILE_OPTIONS "-mavx512f;-mavx2;-mfma")
+    endif()
+endif()
 target_compile_definitions(lodestone_core PRIVATE
     LODESTONE_VERSION="${PROJECT_VERSION}"
     LODESTONE_BUILD_TYPE="$<IF:$<CONFIG:>,unspecified,$<CONFIG>>"
