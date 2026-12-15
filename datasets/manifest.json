@@ -1,0 +1,52 @@
+{
+  "glove-100-angular": {
+    "bytes": 485413888,
+    "canonical_check": {
+      "bytes_compared": 524288,
+      "offsets": [
+        0,
+        69335479,
+        138670958,
+        208006437,
+        277341915,
+        346677394,
+        416012873,
+        485348352
+      ],
+      "url": "http://ann-benchmarks.com/glove-100-angular.hdf5"
+    },
+    "downloaded_from": "https://huggingface.co/datasets/hhy3/ann-datasets/resolve/main/glove-100-angular.hdf5",
+    "outputs": {
+      "base.fbin": "e2fdc4d26bf3156a47f0baecbf7d61a58671f92b851e52040a67c8593546219e",
+      "gt_annb.ibin": "3f43ac9b7edd0b06b197c3e86615d94a333a8994bbd6f50e339ac98234890e43",
+      "query.fbin": "9fe959d97e44ccd8fefb889499a06bf9222c0493536c7f585ae103ea52987d3b"
+    },
+    "sha256": "544af1d5e84e112cd4749571dcfd8ca109818a572f850af75a3a09e093a953c4",
+    "url": "http://ann-benchmarks.com/glove-100-angular.hdf5"
+  },
+  "sift-128-euclidean": {
+    "bytes": 525128288,
+    "canonical_check": {
+      "bytes_compared": 524288,
+      "offsets": [
+        0,
+        75008965,
+        150017929,
+        225026894,
+        300035858,
+        375044823,
+        450053787,
+        525062752
+      ],
+      "url": "http://ann-benchmarks.com/sift-128-euclidean.hdf5"
+    },
+    "downloaded_from": "https://huggingface.co/datasets/hhy3/ann-datasets/resolve/main/sift-128-euclidean.hdf5",
+    "outputs": {
+      "base.fbin": "8c7b3d999ba3133f865af72df078f77c2d248fdb80571d7ea1f1bb8e1750658e",
+      "gt_annb.ibin": "b13dbf370590829050f554d747fbf79d43f6d81bd0f7d3b34f1483135af8ebcf",
+      "query.fbin": "9b0082b67d0ac55b4c7d42216560344567ad87ce3e75a9d5214a0762f1c15d65"
+    },
+    "sha256": "dd6f0a6ed6b7ebb8934680f861a33ed01ff33991eaee4fd60914d854a0ca5984",
+    "url": "http://ann-benchmarks.com/sift-128-euclidean.hdf5"
+  }
+}
