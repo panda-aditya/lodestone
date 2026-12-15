@@ -35,7 +35,10 @@ import hashlib
 import json
 import os
 import sys
+import time
+import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -48,6 +51,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 MANIFEST_PATH = REPO_ROOT / "datasets" / "manifest.json"
 CHUNK = 1 << 20
 USER_AGENT = "lodestone-datasets/0.1"
+# Seconds a connection may sit without sending anything. ann-benchmarks.com now and then
+# stops mid-response; without a timeout the read would wait forever.
+TIMEOUT = 60.0
+ATTEMPTS = 5
 HF_MIRROR = "https://huggingface.co/datasets/hhy3/ann-datasets/resolve/main"
 SAMPLES = 8
 SAMPLE_BYTES = 1 << 16
@@ -124,7 +131,7 @@ def download(url: str, dest: Path) -> None:
     part = dest.with_name(dest.name + ".part")
     # Some hosts refuse urllib's default user agent; send a plain client name.
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request) as response, part.open("wb") as out:
+    with urllib.request.urlopen(request, timeout=TIMEOUT) as response, part.open("wb") as out:
         total = int(response.headers.get("Content-Length", 0))
         done = 0
         next_report = 0.1
@@ -137,20 +144,43 @@ def download(url: str, dest: Path) -> None:
     os.replace(part, dest)
 
 
+def _retrying[T](what: str, attempt: Callable[[], T]) -> T:
+    """Run a small request, retrying after a timeout or a dropped connection."""
+    for n in range(1, ATTEMPTS + 1):
+        try:
+            return attempt()
+        except (TimeoutError, urllib.error.URLError, ConnectionError) as e:
+            if isinstance(e, urllib.error.HTTPError) or n == ATTEMPTS:
+                raise
+            print(f"  {what}: {e!r}, retrying ({n} of {ATTEMPTS - 1})", flush=True)
+            time.sleep(2.0 * n)
+    raise AssertionError("unreachable")
+
+
 def remote_size(url: str) -> int:
-    request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request) as response:
-        return int(response.headers["Content-Length"])
+    def attempt() -> int:
+        request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+            return int(response.headers["Content-Length"])
+
+    return _retrying(f"HEAD {url}", attempt)
 
 
 def fetch_range(url: str, start: int, length: int) -> bytes:
     """Bytes [start, start + length) of a remote file, by an HTTP range request."""
     headers = {"User-Agent": USER_AGENT, "Range": f"bytes={start}-{start + length - 1}"}
-    with urllib.request.urlopen(urllib.request.Request(url, headers=headers)) as response:
-        if response.status != 206:
-            raise ManifestError(f"{url}: range request answered with status {response.status}")
-        data: bytes = response.read()
-    return data
+
+    def attempt() -> bytes:
+        request = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+            if response.status != 206:
+                raise ManifestError(f"{url}: range request answered with status {response.status}")
+            data: bytes = response.read()
+        if len(data) != length:
+            raise ConnectionError(f"short read: {len(data)} of {length} bytes")
+        return data
+
+    return _retrying(f"bytes {start}+{length} of {url}", attempt)
 
 
 def sample_offsets(size: int, samples: int = SAMPLES, width: int = SAMPLE_BYTES) -> list[int]:

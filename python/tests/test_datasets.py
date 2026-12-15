@@ -105,3 +105,26 @@ def test_sample_offsets_cover_both_ends() -> None:
     assert offsets[-1] == 1_000_000 - 100
     assert len(offsets) == 8
     assert datasets.sample_offsets(50, width=100) == [0]
+
+
+def test_a_stalled_request_is_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = []
+
+    def flaky() -> int:
+        calls.append(1)
+        if len(calls) < 3:
+            raise TimeoutError("the read operation timed out")
+        return 7
+
+    monkeypatch.setattr("lodestone.datasets.time.sleep", lambda s: None)
+    assert datasets._retrying("x", flaky) == 7
+    assert len(calls) == 3
+
+
+def test_retries_give_up_after_the_last_attempt(monkeypatch: pytest.MonkeyPatch) -> None:
+    def always() -> int:
+        raise TimeoutError("stalled")
+
+    monkeypatch.setattr("lodestone.datasets.time.sleep", lambda s: None)
+    with pytest.raises(TimeoutError):
+        datasets._retrying("x", always)
