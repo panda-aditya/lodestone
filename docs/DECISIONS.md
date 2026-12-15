@@ -220,3 +220,15 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
 - **Question:** Where do datasets, ground truth and indexes live?
 - **Answer:** Outside the repository, at `~/lodestone-data` on WSL2's own ext4 file system, set by the `LODESTONE_DATA` environment variable.
 - **Reason:** Reading Windows drives from WSL2 goes through a slow file bridge that would skew benchmarks and memory-mapping.
+
+### D-035: Recall definition
+- **Date:** 2026-12-15
+- **Question:** How is recall@k scored?
+- **Answer:** For each query, the fraction of the k ids returned whose distance is at most the k-th exact distance, averaged over queries. The ground truth always comes from Lodestone's own exact search. Other libraries' results are scored by recomputing their returned ids' distances with Lodestone's kernels. Written up in `docs/BENCHMARKING.md`.
+- **Reason:** Every kernel returns identical bits (PR 2), so distances compare exactly: a neighbour tied with the k-th counts, with no tolerance to choose, and without ties this is ordinary id-matching recall.
+
+### D-036: Where the ANN-benchmarks files are downloaded from
+- **Date:** 2026-12-15
+- **Question:** ann-benchmarks.com served the files at about 15 KB/s (most of a day for both). Where do they come from?
+- **Answer:** The Hugging Face copy at `huggingface.co/datasets/hhy3/ann-datasets`. Before a file is first recorded, its size and eight 64 KB samples spread over it are compared with the canonical file at ann-benchmarks.com through range requests; the check is stored in `datasets/manifest.json` with the SHA-256 that pins the file from then on.
+- **Reason:** Same bytes as the canonical files at about 600 times the speed, with the copy checked rather than trusted. The ground-truth check (`python -m lodestone.gt_check`) checks the data a second way.
