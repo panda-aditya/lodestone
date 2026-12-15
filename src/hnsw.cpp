@@ -1,0 +1,662 @@
+#include "lodestone/hnsw.hpp"
+
+#include <algorithm>
+#include <atomic>
+#include <cstring>
+#include <exception>
+#include <fstream>
+#include <limits>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <utility>
+
+#if defined(_MSC_VER) && !defined(__clang__) && (defined(_M_X64) || defined(_M_IX86))
+#include <xmmintrin.h>
+#define LODESTONE_PREFETCH(p) _mm_prefetch(reinterpret_cast<const char*>(p), _MM_HINT_T0)
+#elif defined(__GNUC__) || defined(__clang__)
+#define LODESTONE_PREFETCH(p) __builtin_prefetch(p)
+#else
+#define LODESTONE_PREFETCH(p) ((void)(p))
+#endif
+
+namespace lodestone {
+namespace {
+
+constexpr std::uint32_t kNone = std::numeric_limits<std::uint32_t>::max();
+constexpr char kMagic[8] = {'L', 'D', 'S', 'T', 'H', 'N', 'S', 'W'};
+constexpr std::size_t kHeaderBytes = 56;
+
+// SplitMix64's output function. mix64(seed + n * kGolden) is the n-th output
+// of a SplitMix64 generator seeded with `seed`.
+constexpr std::uint64_t kGolden = 0x9E3779B97F4A7C15ULL;
+constexpr std::uint64_t mix64(std::uint64_t z) noexcept {
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+    return z ^ (z >> 31);
+}
+
+// A node's level, with P(level >= l) = M^-l as in the paper (mL = 1 / ln M).
+// hnswlib computes floor(-ln(u) * mL); std::log may round its last bit
+// differently between C libraries, which would change a level now and then and
+// with it the whole graph. Counting how many times a uniform 64-bit draw falls
+// below 2^64 / M, 2^64 / M^2, ... gives the same distribution with integer
+// arithmetic only. The draw depends on (seed, id) alone, so a node's level
+// does not depend on the order or the thread in which nodes are inserted.
+int draw_level(std::uint64_t seed, std::uint32_t id, std::uint32_t m) noexcept {
+    const std::uint64_t r = mix64(seed + kGolden * (std::uint64_t{id} + 1));
+    int level = 0;
+    std::uint64_t limit = std::numeric_limits<std::uint64_t>::max() / m;
+    while (r < limit) {
+        ++level;
+        limit /= m;
+    }
+    return level;
+}
+
+// Orders a std heap so that its front is the closest element (the heap
+// functions build a max-heap with respect to the comparator).
+struct CloserFirst {
+    bool operator()(const Neighbor& a, const Neighbor& b) const noexcept { return b < a; }
+};
+
+// Which nodes a search has already seen. Instead of clearing the array before
+// every search, each search takes a new mark and a node counts as visited when
+// its tag equals the mark; the array is only cleared when the 16-bit mark wraps.
+class VisitedList {
+public:
+    void begin(std::size_t n) {
+        if (tags_.size() != n) {
+            tags_.assign(n, 0);
+            mark_ = 0;
+        }
+        if (++mark_ == 0) {
+            std::fill(tags_.begin(), tags_.end(), std::uint16_t{0});
+            mark_ = 1;
+        }
+    }
+    // True if `id` was already visited; marks it visited either way.
+    bool test_and_mark(std::uint32_t id) noexcept {
+        if (tags_[id] == mark_) return true;
+        tags_[id] = mark_;
+        return false;
+    }
+    [[nodiscard]] const std::uint16_t* tag(std::uint32_t id) const noexcept { return tags_.data() + id; }
+
+private:
+    std::vector<std::uint16_t> tags_;
+    std::uint16_t mark_ = 0;
+};
+
+class VisitedPool {
+public:
+    std::unique_ptr<VisitedList> take() {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        if (free_.empty()) return std::make_unique<VisitedList>();
+        auto list = std::move(free_.back());
+        free_.pop_back();
+        return list;
+    }
+    void give(std::unique_ptr<VisitedList> list) {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        free_.push_back(std::move(list));
+    }
+
+private:
+    std::mutex mutex_;
+    std::vector<std::unique_ptr<VisitedList>> free_;
+};
+
+class VisitedLease {
+public:
+    VisitedLease(VisitedPool& pool, std::size_t n) : pool_(pool), list_(pool.take()) { list_->begin(n); }
+    ~VisitedLease() { pool_.give(std::move(list_)); }
+    VisitedLease(const VisitedLease&) = delete;
+    VisitedLease& operator=(const VisitedLease&) = delete;
+    VisitedList* operator->() const noexcept { return list_.get(); }
+
+private:
+    VisitedPool& pool_;
+    std::unique_ptr<VisitedList> list_;
+};
+
+void put_u32(std::vector<std::byte>& out, std::uint32_t v) {
+    const auto* p = reinterpret_cast<const std::byte*>(&v);
+    out.insert(out.end(), p, p + 4);
+}
+void put_u64(std::vector<std::byte>& out, std::uint64_t v) {
+    const auto* p = reinterpret_cast<const std::byte*>(&v);
+    out.insert(out.end(), p, p + 8);
+}
+template <typename T>
+T read_le(std::span<const std::byte> bytes, std::size_t offset) {
+    T v;
+    std::memcpy(&v, bytes.data() + offset, sizeof(T));
+    return v;
+}
+
+std::uint64_t fnv1a(std::span<const std::byte> bytes) noexcept {
+    std::uint64_t h = 0xCBF29CE484222325ULL;
+    for (const std::byte b : bytes) {
+        h ^= static_cast<std::uint64_t>(b);
+        h *= 0x100000001B3ULL;
+    }
+    return h;
+}
+
+[[noreturn]] void corrupt(const std::string& what) {
+    throw std::runtime_error("not a valid Lodestone HNSW index: " + what);
+}
+
+}  // namespace
+
+struct HnswIndex::Impl {
+    std::size_t dim;
+    Metric metric;
+    HnswParams params;
+    std::size_t capacity;
+    std::uint32_t m0;  // link capacity on level 0
+    // Level 0 keeps, for each node, [link count][m0 link slots][vector] in one
+    // block, so a search reads a node's links and then its neighbours' vectors
+    // from a few contiguous cache lines, as in hnswlib.
+    std::size_t links0_bytes;
+    std::size_t stride;
+    Kernels kernels;
+    std::vector<std::byte> level0;
+    std::vector<std::uint8_t> levels;
+    // Levels 1 and up, for the few nodes that have them: level l at offset
+    // (l - 1) * (1 + M), laid out as [count][M link slots].
+    std::vector<std::vector<std::uint32_t>> upper;
+    std::uint32_t count = 0;
+    std::uint32_t entry = kNone;
+    int max_level = -1;
+
+    // Only for a parallel build: one lock per node's links, one for the entry point.
+    std::mutex global;
+    std::unique_ptr<std::mutex[]> locks;
+    mutable VisitedPool visited;
+
+    Impl(std::size_t dim_, Metric metric_, HnswParams params_, std::size_t capacity_)
+        : dim(dim_),
+          metric(metric_),
+          params(params_),
+          capacity(capacity_),
+          m0(2 * params_.M),
+          links0_bytes(sizeof(std::uint32_t) * (1 + std::size_t{2} * params_.M)),
+          stride(links0_bytes + sizeof(float) * dim_),
+          kernels(active_kernels()),
+          level0(capacity_ * stride),
+          levels(capacity_, 0),
+          upper(capacity_) {
+        if (dim == 0) throw std::invalid_argument("HNSW: dimension must be positive");
+        if (params.M < 2) throw std::invalid_argument("HNSW: M must be at least 2");
+        if (params.ef_construction == 0) throw std::invalid_argument("HNSW: ef_construction must be positive");
+        if (capacity >= kNone) throw std::invalid_argument("HNSW: capacity must fit a 32-bit id");
+    }
+
+    [[nodiscard]] std::uint32_t* links_ptr(std::uint32_t id, int level) noexcept {
+        if (level == 0) return reinterpret_cast<std::uint32_t*>(level0.data() + id * stride);
+        return upper[id].data() + static_cast<std::size_t>(level - 1) * (1 + params.M);
+    }
+    [[nodiscard]] const std::uint32_t* links_ptr(std::uint32_t id, int level) const noexcept {
+        return const_cast<Impl*>(this)->links_ptr(id, level);
+    }
+    [[nodiscard]] float* vec(std::uint32_t id) noexcept {
+        return reinterpret_cast<float*>(level0.data() + id * stride + links0_bytes);
+    }
+    [[nodiscard]] const float* vec(std::uint32_t id) const noexcept {
+        return reinterpret_cast<const float*>(level0.data() + id * stride + links0_bytes);
+    }
+
+    // Same values, to the bit, as lodestone::distance() and so as exact search.
+    [[nodiscard]] float dist(const float* a, const float* b) const noexcept {
+        switch (metric) {
+            case Metric::L2: return kernels.l2_squared(a, b, dim);
+            case Metric::InnerProduct: return -kernels.inner_product(a, b, dim);
+            case Metric::Cosine: return 1.0f - kernels.inner_product(a, b, dim);
+        }
+        return 0.0f;
+    }
+
+    // Holds node `id`'s lock during a parallel build; does nothing otherwise.
+    template <bool Locked>
+    struct Guard {
+        Guard(const Impl&, std::uint32_t) noexcept {}
+    };
+
+    // Copies a vector into slot `id` and draws its level. Links start empty.
+    void store(std::uint32_t id, const float* v) {
+        float* dst = vec(id);
+        std::memcpy(dst, v, sizeof(float) * dim);
+        if (metric == Metric::Cosine) normalize(dst, dim);
+        const int level = draw_level(params.seed, id, params.M);
+        levels[id] = static_cast<std::uint8_t>(level);
+        if (level > 0) upper[id].assign(static_cast<std::size_t>(level) * (1 + params.M), 0);
+    }
+
+    void write_links(std::uint32_t id, int level, const std::vector<Neighbor>& to) noexcept {
+        std::uint32_t* l = links_ptr(id, level);
+        const std::uint32_t cap = level == 0 ? m0 : params.M;
+        l[0] = static_cast<std::uint32_t>(to.size());
+        for (std::size_t j = 0; j < to.size(); ++j) l[1 + j] = to[j].id;
+        // Unused slots are zeroed so the saved bytes depend only on the graph.
+        std::fill(l + 1 + to.size(), l + 1 + cap, std::uint32_t{0});
+    }
+
+    // Moves `cur` to whichever neighbour on `level` is closer to q, until none is.
+    template <bool Locked>
+    void greedy(const float* q, std::uint32_t& cur, float& cur_d, int level) const {
+        bool changed = true;
+        while (changed) {
+            changed = false;
+            const Guard<Locked> guard(*this, cur);
+            const std::uint32_t* l = links_ptr(cur, level);
+            const std::uint32_t n = l[0];
+            for (std::uint32_t j = 1; j <= n; ++j) {
+                const float d = dist(q, vec(l[j]));
+                if (d < cur_d) {
+                    cur_d = d;
+                    cur = l[j];
+                    changed = true;
+                }
+            }
+        }
+    }
+
+    // Best-first search of one level from `ep` keeping the ef closest nodes
+    // found; returns them as a max-heap (farthest at the front).
+    template <bool Locked>
+    std::vector<Neighbor> search_layer(std::uint32_t ep, const float* q, std::size_t ef,
+                                       int level) const {
+        const VisitedLease seen(visited, capacity);
+        std::vector<Neighbor> top;
+        std::vector<Neighbor> candidates;
+        top.reserve(ef + 1);
+        candidates.reserve(ef + 1);
+
+        const Neighbor first{dist(q, vec(ep)), ep};
+        seen->test_and_mark(ep);
+        top.push_back(first);
+        candidates.push_back(first);
+        float bound = first.distance;  // distance of the farthest node kept
+
+        while (!candidates.empty()) {
+            const Neighbor c = candidates.front();
+            // Every remaining candidate is farther than everything kept: stop.
+            if (c.distance > bound && top.size() >= ef) break;
+            std::pop_heap(candidates.begin(), candidates.end(), CloserFirst{});
+            candidates.pop_back();
+
+            const Guard<Locked> guard(*this, c.id);
+            const std::uint32_t* l = links_ptr(c.id, level);
+            const std::uint32_t n = l[0];
+            if (n > 0) {
+                LODESTONE_PREFETCH(seen->tag(l[1]));
+                LODESTONE_PREFETCH(vec(l[1]));
+            }
+            for (std::uint32_t j = 1; j <= n; ++j) {
+                const std::uint32_t id = l[j];
+                if (j < n) {  // fetch the next neighbour while this one is compared
+                    LODESTONE_PREFETCH(seen->tag(l[j + 1]));
+                    LODESTONE_PREFETCH(vec(l[j + 1]));
+                }
+                if (seen->test_and_mark(id)) continue;
+                const float d = dist(q, vec(id));
+                if (top.size() < ef || d < bound) {
+                    const Neighbor nb{d, id};
+                    candidates.push_back(nb);
+                    std::push_heap(candidates.begin(), candidates.end(), CloserFirst{});
+                    LODESTONE_PREFETCH(vec(candidates.front().id));
+                    top.push_back(nb);
+                    std::push_heap(top.begin(), top.end());
+                    if (top.size() > ef) {
+                        std::pop_heap(top.begin(), top.end());
+                        top.pop_back();
+                    }
+                    bound = top.front().distance;
+                }
+            }
+        }
+        return top;
+    }
+
+    // The paper's neighbour-selection heuristic (hnswlib's
+    // getNeighborsByHeuristic2). `sorted` is ordered closest first. A candidate
+    // is kept only if it is closer to the base point than to every candidate
+    // already kept, which spreads links across directions instead of spending
+    // them all on one tight cluster. Fewer than m candidates are all kept.
+    [[nodiscard]] std::vector<Neighbor> select(const std::vector<Neighbor>& sorted,
+                                               std::size_t m) const {
+        if (sorted.size() < m) return sorted;
+        std::vector<Neighbor> kept;
+        kept.reserve(m);
+        for (const Neighbor& c : sorted) {
+            if (kept.size() >= m) break;
+            bool good = true;
+            for (const Neighbor& s : kept) {
+                if (dist(vec(s.id), vec(c.id)) < c.distance) {
+                    good = false;
+                    break;
+                }
+            }
+            if (good) kept.push_back(c);
+        }
+        return kept;
+    }
+
+    // Links node `id` on `level` to the selected candidates and each of them
+    // back to it; a neighbour whose list is full re-selects among its old links
+    // plus the new node. Returns the closest selected node, where the search on
+    // the next level down starts.
+    template <bool Locked>
+    std::uint32_t connect(std::uint32_t id, const std::vector<Neighbor>& sorted, int level) {
+        const std::vector<Neighbor> selected = select(sorted, params.M);
+        {
+            const Guard<Locked> guard(*this, id);
+            write_links(id, level, selected);
+        }
+        const std::uint32_t cap = level == 0 ? m0 : params.M;
+        for (const Neighbor& s : selected) {
+            const Guard<Locked> guard(*this, s.id);
+            std::uint32_t* l = links_ptr(s.id, level);
+            if (l[0] < cap) {
+                l[1 + l[0]] = id;
+                ++l[0];
+                continue;
+            }
+            std::vector<Neighbor> pool;
+            pool.reserve(cap + 1);
+            pool.push_back({dist(vec(id), vec(s.id)), id});
+            for (std::uint32_t j = 1; j <= l[0]; ++j) pool.push_back({dist(vec(l[j]), vec(s.id)), l[j]});
+            std::sort(pool.begin(), pool.end());
+            write_links(s.id, level, select(pool, cap));
+        }
+        return selected.front().id;
+    }
+
+    template <bool Locked>
+    void insert(std::uint32_t id) {
+        const int level = levels[id];
+        std::unique_lock<std::mutex> top_lock(global, std::defer_lock);
+        if constexpr (Locked) top_lock.lock();
+        const int top_level = max_level;
+        const std::uint32_t ep = entry;
+        // A node that becomes the new top keeps the lock for its whole insert,
+        // as in hnswlib, so two nodes cannot both become the entry point.
+        if constexpr (Locked) {
+            if (level <= top_level) top_lock.unlock();
+        }
+        if (ep == kNone) {
+            entry = id;
+            max_level = level;
+            return;
+        }
+        const float* q = vec(id);
+        std::uint32_t cur = ep;
+        float cur_d = dist(q, vec(cur));
+        for (int lc = top_level; lc > level; --lc) greedy<Locked>(q, cur, cur_d, lc);
+        for (int lc = std::min(level, top_level); lc >= 0; --lc) {
+            std::vector<Neighbor> found = search_layer<Locked>(cur, q, params.ef_construction, lc);
+            std::sort(found.begin(), found.end());
+            cur = connect<Locked>(id, found, lc);
+        }
+        if (level > top_level) {
+            entry = id;
+            max_level = level;
+        }
+    }
+};
+
+template <>
+struct HnswIndex::Impl::Guard<true> {
+    Guard(const Impl& impl, std::uint32_t id) : lock(impl.locks[id]) {}
+    std::lock_guard<std::mutex> lock;
+};
+
+HnswIndex::HnswIndex(std::size_t dim, Metric metric, HnswParams params, std::size_t capacity)
+    : impl_(std::make_unique<Impl>(dim, metric, params, capacity)) {}
+HnswIndex::HnswIndex(std::unique_ptr<Impl> impl) noexcept : impl_(std::move(impl)) {}
+HnswIndex::~HnswIndex() = default;
+HnswIndex::HnswIndex(HnswIndex&&) noexcept = default;
+HnswIndex& HnswIndex::operator=(HnswIndex&&) noexcept = default;
+
+std::uint32_t HnswIndex::add(std::span<const float> vector) {
+    Impl& d = *impl_;
+    if (vector.size() != d.dim) throw std::invalid_argument("HNSW add: wrong dimension");
+    if (d.count >= d.capacity) throw std::length_error("HNSW add: index is full");
+    const std::uint32_t id = d.count;
+    d.store(id, vector.data());
+    ++d.count;
+    d.insert<false>(id);
+    return id;
+}
+
+void HnswIndex::add_all(const Matrix<float>& vectors, unsigned threads) {
+    Impl& d = *impl_;
+    if (vectors.rows == 0) return;
+    if (vectors.cols != d.dim) throw std::invalid_argument("HNSW add_all: wrong dimension");
+    if (vectors.rows > d.capacity - d.count) throw std::length_error("HNSW add_all: not enough capacity");
+    const std::uint32_t first = d.count;
+    const auto n = static_cast<std::uint32_t>(vectors.rows);
+    // Every vector and level is written before any insert starts, so during a
+    // parallel build the only shared state that changes is links (under the
+    // node locks) and the entry point (under the global lock).
+    for (std::uint32_t i = 0; i < n; ++i) d.store(first + i, vectors.row(i).data());
+    d.count = first + n;
+
+    if (threads == 0) threads = std::max(1U, std::thread::hardware_concurrency());
+    threads = std::min<unsigned>(threads, n);
+    if (threads <= 1) {
+        for (std::uint32_t i = 0; i < n; ++i) d.insert<false>(first + i);
+        return;
+    }
+
+    d.locks = std::make_unique<std::mutex[]>(d.capacity);
+    std::atomic<std::uint32_t> next{0};
+    std::exception_ptr failure;
+    std::mutex failure_mutex;
+    {
+        std::vector<std::jthread> pool;
+        pool.reserve(threads);
+        for (unsigned t = 0; t < threads; ++t) {
+            pool.emplace_back([&] {
+                try {
+                    for (std::uint32_t i = next.fetch_add(1); i < n; i = next.fetch_add(1)) {
+                        d.insert<true>(first + i);
+                    }
+                } catch (...) {
+                    const std::lock_guard<std::mutex> lock(failure_mutex);
+                    if (!failure) failure = std::current_exception();
+                    next.store(n);
+                }
+            });
+        }
+    }
+    d.locks.reset();
+    if (failure) std::rethrow_exception(failure);
+}
+
+std::vector<Neighbor> HnswIndex::search(std::span<const float> query, std::size_t k,
+                                        std::size_t ef) const {
+    const Impl& d = *impl_;
+    if (query.size() != d.dim) throw std::invalid_argument("HNSW search: wrong dimension");
+    if (d.count == 0 || k == 0) return {};
+    const float* q = query.data();
+    std::vector<float> unit;
+    if (d.metric == Metric::Cosine) {
+        unit.assign(query.begin(), query.end());
+        normalize(unit.data(), d.dim);
+        q = unit.data();
+    }
+    std::uint32_t cur = d.entry;
+    float cur_d = d.dist(q, d.vec(cur));
+    for (int lc = d.max_level; lc > 0; --lc) d.greedy<false>(q, cur, cur_d, lc);
+    std::vector<Neighbor> found = d.search_layer<false>(cur, q, std::max(ef, k), 0);
+    std::sort(found.begin(), found.end());
+    if (found.size() > k) found.resize(k);
+    return found;
+}
+
+// Format version 1, all little-endian (D-038):
+//   header (56 bytes): magic "LDSTHNSW", u32 version, u32 dim, u32 metric,
+//     u32 M, u32 M0, u32 ef_construction, u64 seed, u64 count, u32 entry point,
+//     i32 max level
+//   level 0: count blocks of [u32 link count][M0 x u32 links][dim x f32 vector]
+//   levels: count x u8
+//   upper levels: for each node with level L > 0, L x [u32 count][M x u32 links]
+//   u64 FNV-1a hash of every byte before it
+std::vector<std::byte> HnswIndex::serialize() const {
+    const Impl& d = *impl_;
+    std::size_t upper_words = 0;
+    for (std::uint32_t i = 0; i < d.count; ++i) upper_words += d.upper[i].size();
+    std::vector<std::byte> out;
+    out.reserve(kHeaderBytes + d.count * d.stride + d.count + 4 * upper_words + 8);
+    out.insert(out.end(), reinterpret_cast<const std::byte*>(kMagic),
+               reinterpret_cast<const std::byte*>(kMagic) + 8);
+    put_u32(out, kHnswFormatVersion);
+    put_u32(out, static_cast<std::uint32_t>(d.dim));
+    put_u32(out, static_cast<std::uint32_t>(d.metric));
+    put_u32(out, d.params.M);
+    put_u32(out, d.m0);
+    put_u32(out, d.params.ef_construction);
+    put_u64(out, d.params.seed);
+    put_u64(out, d.count);
+    put_u32(out, d.entry);
+    put_u32(out, static_cast<std::uint32_t>(d.max_level));
+    out.insert(out.end(), d.level0.begin(), d.level0.begin() + static_cast<std::ptrdiff_t>(d.count * d.stride));
+    const auto* lv = reinterpret_cast<const std::byte*>(d.levels.data());
+    out.insert(out.end(), lv, lv + d.count);
+    for (std::uint32_t i = 0; i < d.count; ++i) {
+        const auto* p = reinterpret_cast<const std::byte*>(d.upper[i].data());
+        out.insert(out.end(), p, p + 4 * d.upper[i].size());
+    }
+    put_u64(out, fnv1a(out));
+    return out;
+}
+
+HnswIndex HnswIndex::deserialize(std::span<const std::byte> bytes) {
+    if (bytes.size() < kHeaderBytes + 8) corrupt("too short");
+    if (std::memcmp(bytes.data(), kMagic, 8) != 0) corrupt("wrong magic");
+    const auto version = read_le<std::uint32_t>(bytes, 8);
+    if (version != kHnswFormatVersion) {
+        corrupt("format version " + std::to_string(version) + ", this build reads " +
+                std::to_string(kHnswFormatVersion));
+    }
+    const std::span<const std::byte> body = bytes.first(bytes.size() - 8);
+    if (fnv1a(body) != read_le<std::uint64_t>(bytes, bytes.size() - 8)) corrupt("checksum mismatch");
+
+    const auto dim = read_le<std::uint32_t>(bytes, 12);
+    const auto metric = read_le<std::uint32_t>(bytes, 16);
+    HnswParams params;
+    params.M = read_le<std::uint32_t>(bytes, 20);
+    const auto m0 = read_le<std::uint32_t>(bytes, 24);
+    params.ef_construction = read_le<std::uint32_t>(bytes, 28);
+    params.seed = read_le<std::uint64_t>(bytes, 32);
+    const auto count = read_le<std::uint64_t>(bytes, 40);
+    const auto entry = read_le<std::uint32_t>(bytes, 48);
+    const auto max_level = static_cast<int>(read_le<std::uint32_t>(bytes, 52));
+    if (metric > static_cast<std::uint32_t>(Metric::Cosine)) corrupt("unknown metric");
+    if (params.M < 2 || m0 != 2 * params.M) corrupt("bad M");
+    if (dim == 0 || params.ef_construction == 0 || count >= kNone) corrupt("bad sizes");
+
+    auto impl = std::make_unique<Impl>(dim, static_cast<Metric>(metric), params,
+                                       static_cast<std::size_t>(count));
+    Impl& d = *impl;
+    const std::size_t level0_bytes = d.capacity * d.stride;
+    std::size_t at = kHeaderBytes;
+    if (body.size() < at + level0_bytes + d.capacity) corrupt("truncated");
+    if (d.capacity > 0) {  // memcpy with a null pointer is undefined even for 0 bytes
+        std::memcpy(d.level0.data(), body.data() + at, level0_bytes);
+        std::memcpy(d.levels.data(), body.data() + at + level0_bytes, d.capacity);
+    }
+    at += level0_bytes + d.capacity;
+    for (std::uint32_t i = 0; i < count; ++i) {
+        const std::size_t words = std::size_t{d.levels[i]} * (1 + params.M);
+        if (body.size() < at + 4 * words) corrupt("truncated");
+        d.upper[i].resize(words);
+        if (words > 0) std::memcpy(d.upper[i].data(), body.data() + at, 4 * words);
+        at += 4 * words;
+    }
+    if (at != body.size()) corrupt("trailing bytes");
+
+    // Check every link before trusting it, so a damaged file fails here
+    // instead of sending a search out of bounds.
+    d.count = static_cast<std::uint32_t>(count);
+    int highest = -1;
+    for (std::uint32_t i = 0; i < d.count; ++i) {
+        highest = std::max<int>(highest, d.levels[i]);
+        for (int lc = 0; lc <= d.levels[i]; ++lc) {
+            const std::uint32_t* l = d.links_ptr(i, lc);
+            if (l[0] > (lc == 0 ? d.m0 : params.M)) corrupt("too many links");
+            for (std::uint32_t j = 1; j <= l[0]; ++j) {
+                if (l[j] >= d.count) corrupt("link out of range");
+            }
+        }
+    }
+    if (max_level != highest) corrupt("max level does not match the nodes");
+    if (d.count == 0 ? entry != kNone : (entry >= d.count || d.levels[entry] != highest)) {
+        corrupt("bad entry point");
+    }
+    d.entry = entry;
+    d.max_level = max_level;
+    return HnswIndex(std::move(impl));
+}
+
+void HnswIndex::save(const std::filesystem::path& path) const {
+    const std::vector<std::byte> bytes = serialize();
+    std::filesystem::path part = path;
+    part += ".part";
+    {
+        std::ofstream out(part, std::ios::binary | std::ios::trunc);
+        if (!out) throw std::runtime_error("cannot write " + part.string());
+        out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        if (!out) throw std::runtime_error("write failed: " + part.string());
+    }
+    std::filesystem::rename(part, path);
+}
+
+HnswIndex HnswIndex::load(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) throw std::runtime_error("cannot open " + path.string());
+    const auto size = static_cast<std::size_t>(std::filesystem::file_size(path));
+    std::vector<std::byte> bytes(size);
+    in.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(size));
+    if (!in) throw std::runtime_error("read failed: " + path.string());
+    return deserialize(bytes);
+}
+
+std::size_t HnswIndex::size() const noexcept { return impl_->count; }
+std::size_t HnswIndex::capacity() const noexcept { return impl_->capacity; }
+std::size_t HnswIndex::dim() const noexcept { return impl_->dim; }
+Metric HnswIndex::metric() const noexcept { return impl_->metric; }
+const HnswParams& HnswIndex::params() const noexcept { return impl_->params; }
+int HnswIndex::max_level() const noexcept { return impl_->max_level; }
+std::uint32_t HnswIndex::entry_point() const noexcept { return impl_->entry; }
+
+int HnswIndex::level(std::uint32_t id) const {
+    if (id >= impl_->count) throw std::out_of_range("HNSW: no such node");
+    return impl_->levels[id];
+}
+
+std::span<const std::uint32_t> HnswIndex::links(std::uint32_t id, int level) const {
+    if (id >= impl_->count || level < 0 || level > impl_->levels[id]) {
+        throw std::out_of_range("HNSW: no such node or level");
+    }
+    const std::uint32_t* l = impl_->links_ptr(id, level);
+    return {l + 1, l[0]};
+}
+
+std::span<const float> HnswIndex::vector(std::uint32_t id) const {
+    if (id >= impl_->count) throw std::out_of_range("HNSW: no such node");
+    return {impl_->vec(id), impl_->dim};
+}
+
+std::size_t HnswIndex::memory_bytes() const noexcept {
+    const Impl& d = *impl_;
+    std::size_t bytes = d.level0.size() + d.levels.size();
+    for (const auto& u : d.upper) bytes += sizeof(std::uint32_t) * u.size();
+    return bytes;
+}
+
+}  // namespace lodestone
