@@ -216,7 +216,9 @@ def convert(hdf5_path: Path, out_dir: Path, metric: str) -> dict[str, Any]:
     import h5py  # dev dependency, needed only here
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    with h5py.File(hdf5_path, "r") as f:
+    # Read-only, so no lock: HDF5's file lock fails on network paths such as
+    # \\wsl.localhost\..., where the data directory lives when run from Windows.
+    with h5py.File(hdf5_path, "r", locking=False) as f:
         base = np.asarray(f["train"], dtype="<f4")
         query = np.asarray(f["test"], dtype="<f4")
         neighbors = np.asarray(f["neighbors"])
