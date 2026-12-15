@@ -3,6 +3,10 @@
 #
 #   scripts/hnsw_repro.sh OUT_DIR
 #
+# To measure part of the grid again (for example after outside load disturbed
+# a run), set DATASETS and M_VALUES, e.g.
+#   DATASETS=glove-100-angular M_VALUES="32 48" scripts/hnsw_repro.sh OUT_DIR
+#
 # Needs the benchmark built with -DLODESTONE_BUILD_BENCH=ON (BENCH below) and
 # the datasets plus their ground truth under $LODESTONE_DATA. Writes
 # OUT_DIR/meta.json and one JSON-lines file per dataset.
@@ -13,7 +17,7 @@ BENCH=${BENCH:-$HOME/lodestone-build/bench/lodestone_bench_hnsw}
 DATA=${LODESTONE_DATA:-$HOME/lodestone-data}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 
-M_VALUES=(8 16 32 48)
+read -r -a M_VALUES <<<"${M_VALUES:-8 16 32 48}"
 EF_CONSTRUCTION=200
 EFS=10,16,24,32,48,64,96,128,192,256,384,512,768,1024
 BUILD_CPUS=0,2,4,6,8,10,12,14   # one logical CPU per physical core
@@ -48,6 +52,7 @@ EOF
 
 for spec in "sift-128-euclidean l2" "glove-100-angular cosine"; do
     read -r name metric <<<"$spec"
+    [[ " ${DATASETS:-$name} " == *" $name "* ]] || continue
     out="$OUT/$name.jsonl"
     : > "$out"
     for m in "${M_VALUES[@]}"; do

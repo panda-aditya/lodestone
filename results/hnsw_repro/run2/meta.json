@@ -1,0 +1,36 @@
+{
+  "protocol": "docs/HNSW_REPRODUCTION.md",
+  "commit": "7bd408cf350edcbeabd241ccbf306b553c44bf6d",
+  "started_utc": "2026-12-15T13:12:00Z",
+  "cpu": "AMD Ryzen 9 8945HS w/ Radeon 780M Graphics",
+  "kernel": "6.18.33.2-microsoft-standard-WSL2",
+  "battery_status_at_start": "2",
+  "power_plan": "Ultimate Performance",
+  "m_values": [
+    8,
+    16,
+    32,
+    48
+  ],
+  "ef_construction": 200,
+  "efs": [
+    10,
+    16,
+    24,
+    32,
+    48,
+    64,
+    96,
+    128,
+    192,
+    256,
+    384,
+    512,
+    768,
+    1024
+  ],
+  "build_cpus": "0,2,4,6,8,10,12,14",
+  "search_cpu": 2,
+  "stopped_utc": "2026-12-15T16:16Z",
+  "stopped_because": "another CPU-heavy job (about 8 cores) ran on the machine from 15:59 UTC; the sweep was stopped during GloVe M 48. GloVe M 32 lines are in disturbed/, GloVe M 32 and 48 are measured again in run2-rest/"
+}
