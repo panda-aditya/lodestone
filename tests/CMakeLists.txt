@@ -11,12 +11,14 @@ set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
 
 add_executable(lodestone_tests
+    bin_io_test.cpp
     build_info_test.cpp
     distance_test.cpp
 )
 target_link_libraries(lodestone_tests PRIVATE lodestone_core GTest::gtest_main)
 target_compile_definitions(lodestone_tests PRIVATE
     LODESTONE_EXPECTED_VERSION="${PROJECT_VERSION}"
+    LODESTONE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
 )
 
 include(GoogleTest)
