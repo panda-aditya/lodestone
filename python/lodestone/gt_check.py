@@ -8,12 +8,13 @@ Reads, from ``$LODESTONE_DATA/<name>/``: ``base.fbin``, ``query.fbin``,
 ``gt_annb.ibin`` (from the HDF5 file) and ``gt.ibin`` (from
 ``lodestone_ground_truth``).
 
-Two exact searches can disagree only where distances tie or nearly tie: the two
-lists were computed by different code with different rounding. So for every
-query whose top-k id sets differ, each id in only one of the lists is
-recomputed in float64 and compared with the k-th neighbour's float64 distance.
-If they are equal to within a relative 1e-5, the difference is a near-tie at
-the cut-off; anything else is a real disagreement and is reported as such.
+Two exact searches can disagree only where distances tie or nearly tie: they
+may order tied neighbours differently, and code with different rounding may
+keep a different one of two near-tied neighbours at rank k. So for every query
+whose lists differ, both lists' distances are recomputed in float64 and compared
+rank by rank; if every rank agrees to within a relative 1e-5 of the k-th
+distance, the difference is only in ties. Anything else is a real disagreement
+and is reported as such.
 """
 
 from __future__ import annotations
@@ -61,35 +62,42 @@ def compare(
     metric: str,
     k: int,
 ) -> dict[str, Any]:
-    exact_lists = 0
-    same_sets = 0
-    near_tie_queries = 0
+    """Classify each query by how the two top-k lists differ.
+
+    Two correct exact lists have the same distance at every rank, whatever order they
+    give tied neighbours and whichever tied neighbour they keep at rank k. So a query
+    agrees when, rank by rank, the float64 distances of the two lists' ids are equal to
+    within REL_TOL of the k-th distance; anything else is a real disagreement.
+    """
+    identical = 0
+    reordered = 0
+    near_tie_at_k = 0
     disagreeing: list[dict[str, Any]] = []
     for qi in range(query.shape[0]):
         a = ours[qi, :k].astype(np.int64)
         b = theirs[qi, :k].astype(np.int64)
         if np.array_equal(a, b):
-            exact_lists += 1
-            same_sets += 1
+            identical += 1
             continue
-        only = np.setxor1d(a, b)
-        if only.size == 0:
-            same_sets += 1  # same neighbours, order differs among (near-)ties
-            continue
-        kth = distances64(base, query[qi], a[k - 1 : k], metric)[0]
-        d = distances64(base, query[qi], only, metric)
-        if np.all(np.abs(d - kth) <= REL_TOL * max(abs(kth), 1e-30)):
-            near_tie_queries += 1
+        da = distances64(base, query[qi], a, metric)
+        db = distances64(base, query[qi], b, metric)
+        tol = REL_TOL * max(abs(float(da[-1])), 1e-30)
+        worst = int(np.argmax(np.abs(da - db)))
+        if abs(da[worst] - db[worst]) > tol:
+            disagreeing.append(
+                {"query": qi, "rank": worst, "ours": float(da[worst]), "theirs": float(db[worst])}
+            )
+        elif np.setxor1d(a, b).size == 0:
+            reordered += 1
         else:
-            disagreeing.append({"query": qi, "ids": only.tolist(), "kth_distance": kth})
-    n = int(query.shape[0])
+            near_tie_at_k += 1
     return {
         "metric": metric,
         "k": k,
-        "queries": n,
-        "identical_lists": exact_lists,
-        "identical_sets": same_sets,
-        "differ_only_by_near_ties_at_k": near_tie_queries,
+        "queries": int(query.shape[0]),
+        "identical_lists": identical,
+        "same_neighbours_tied_ones_in_another_order": reordered,
+        "differ_only_by_near_ties_at_k": near_tie_at_k,
         "real_disagreements": len(disagreeing),
         "disagreeing_queries": disagreeing[:20],
     }

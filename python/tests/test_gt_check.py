@@ -44,11 +44,25 @@ def test_a_wrong_neighbour_is_reported() -> None:
     assert r["disagreeing_queries"][0]["query"] == 0
 
 
-def test_reordering_within_the_list_keeps_the_same_set() -> None:
+def test_tied_neighbours_in_another_order_agree() -> None:
     rng = np.random.default_rng(3)
     base = rng.standard_normal((30, 4)).astype(np.float32)
     query = rng.standard_normal((1, 4)).astype(np.float32)
     gt = exact(base, query, 4)
-    r = compare(base, query, gt, gt[:, ::-1].copy(), "cosine", 4)
-    assert r["identical_sets"] == 1
-    assert r["identical_lists"] == 0
+    base = np.vstack([base, base[gt[0, 1]]])  # id 30 ties with the 2nd neighbour
+    ours = exact(base, query, 4)  # stable sort: the 2nd neighbour, then id 30
+    theirs = ours.copy()
+    theirs[0, [1, 2]] = theirs[0, [2, 1]]
+    r = compare(base, query, ours, theirs, "cosine", 4)
+    assert r["same_neighbours_tied_ones_in_another_order"] == 1
+    assert r["real_disagreements"] == 0
+
+
+def test_same_neighbours_in_the_wrong_order_disagree() -> None:
+    rng = np.random.default_rng(4)
+    base = rng.standard_normal((30, 4)).astype(np.float32)
+    query = rng.standard_normal((1, 4)).astype(np.float32)
+    gt = exact(base, query, 4)
+    r = compare(base, query, gt, gt[:, ::-1].copy(), "l2", 4)
+    assert r["real_disagreements"] == 1
+    assert r["disagreeing_queries"][0]["rank"] in (0, 3)
