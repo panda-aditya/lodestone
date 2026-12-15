@@ -103,6 +103,33 @@ if(LODESTONE_BUILD_APPS)
     target_link_libraries(lodestone_ground_truth PRIVATE lodestone_core)
 endif()
 
+# The hnswlib comparison (D-040). Off by default: it downloads hnswlib and
+# compiles hnswlib's side for the build machine's CPU (-march=native), so the
+# binary is a local measurement tool, not something to ship.
+option(LODESTONE_BUILD_BENCH "Build the HNSW benchmark against hnswlib" OFF)
+if(LODESTONE_BUILD_BENCH)
+    include(FetchContent)
+    FetchContent_Declare(hnswlib
+        GIT_REPOSITORY https://github.com/nmslib/hnswlib.git
+        GIT_TAG v0.8.0
+        GIT_SHALLOW TRUE
+        # Header-only: fetch the sources but don't add hnswlib's own CMake project.
+        SOURCE_SUBDIR do-not-add)
+    FetchContent_MakeAvailable(hnswlib)
+    add_executable(lodestone_bench_hnsw bench/bench_hnsw.cpp bench/hnswlib_adapter.cpp)
+    target_link_libraries(lodestone_bench_hnsw PRIVATE lodestone_core)
+    # SYSTEM: our warning flags (and -Werror) are not applied to hnswlib's headers.
+    target_include_directories(lodestone_bench_hnsw SYSTEM PRIVATE ${hnswlib_SOURCE_DIR})
+    if(MSVC)
+        set_source_files_properties(bench/hnswlib_adapter.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX512")
+    else()
+        # As hnswlib's Python package is built: tuned for this CPU, compiler's
+        # default floating-point contraction.
+        set_source_files_properties(bench/hnswlib_adapter.cpp PROPERTIES
+            COMPILE_OPTIONS "-march=native;-ffp-contract=fast")
+    endif()
+endif()
+
 if(LODESTONE_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)

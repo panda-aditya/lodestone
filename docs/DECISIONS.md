@@ -256,3 +256,15 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
 - **Question:** How is hnswlib run so that the D-012 comparison is fair?
 - **Answer:** In C++, as the header-only library at release v0.8.0, fetched by CMake. It is compiled into the same benchmark program as Lodestone and run through the same loop: the same data in memory, single-threaded search, the same warm-up and repeats, and the same timer. Its translation unit is compiled with `-march=native`, as hnswlib's own Python package is, so it uses AVX-512. Its results are scored like Lodestone's, by recomputing the distances of the ids it returns with Lodestone's kernels (D-035). Both libraries build with the same number of threads. The FAISS HNSW curve moves to Phase 3, next to FAISS ACORN.
 - **Reason:** Calling hnswlib from Python would add interpreter overhead to every query, which would understate its speed. Compiling it without its SIMD paths would do the same. In this setup the remaining differences are the two libraries' own code. The benchmark program is a measurement tool, not part of the library, so `-march=native` there doesn't affect Lodestone's portability.
+
+### D-041: The HNSW reproduction protocol
+- **Date:** 2026-12-15
+- **Question:** Exactly how is D-012 ("within 20% of hnswlib's QPS at equal recall") measured and judged?
+- **Answer:** As written in `docs/HNSW_REPRODUCTION.md`, committed before any measurement:
+  - SIFT-128 and GloVe-100, k = 10.
+  - M ∈ {8, 16, 32, 48} with efConstruction 200 and 8 build threads, the same for both libraries.
+  - 14 ef values from 10 to 1024, searched single-threaded on a pinned core, with the median of 5 passes after a warm-up.
+  - Each library's points are reduced to their Pareto front, and log QPS is interpolated linearly in recall, with no extrapolation.
+  - The verdict passes only if Lodestone's QPS is at least 0.80 × hnswlib's at every recall level from 0.80 to 0.99 that both fronts reach, for every dataset and M. A setting with no shared level counts against the verdict and is still reported.
+  - Every point is recorded in the trial registry before the comparison runs, and the report tool refuses unrecorded points.
+- **Reason:** It turns D-012 into a rule that can't be bent after the fact. The verdict uses the worst ratio, not an average, and the whole grid of settings is reported, not a chosen one.

@@ -1,0 +1,1 @@
+The smoke run that checked the benchmark harness before the protocol in docs/HNSW_REPRODUCTION.md was fixed: the first 100,000 SIFT vectors and 1,000 queries, without core pinning for the build. Recorded in the registry as hnsw-smoke; not part of any result.
