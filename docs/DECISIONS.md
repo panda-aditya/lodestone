@@ -1,0 +1,222 @@
+# Decisions
+
+Append-only. Each entry records one decision: the question, the answer, the date and a one-line reason. A changed decision is a new entry that names the one it replaces; old entries are never edited.
+
+## Environment, as checked (2026-12-15)
+
+Facts measured on the laptop, not decisions. They bound dataset sizes.
+
+| | |
+|---|---|
+| CPU | AMD Ryzen 9 8945HS (Zen 4): AVX2, FMA, AVX-512F, AVX-512 BF16 |
+| RAM | 15.2 GB on Windows; WSL2 currently gets 7 GB (the default, half) |
+| GPU | RTX 4060 Laptop, 8 GB VRAM, driver 621.47; reachable from WSL2 |
+| Disk | C: 58.7 GB free, G: 55.7 GB free |
+| WSL2 | Ubuntu, GCC 15.2, CMake 4.2.3 |
+| Windows | uv 0.12.3, Python 3.13, Node 24.16; MSVC via Visual Studio (CMake not on the plain PATH) |
+
+---
+
+### D-001: Project name
+- **Date:** 2026-12-15
+- **Question:** What is the project and repository called?
+- **Answer:** Lodestone; repository `panda-aditya/lodestone`.
+- **Reason:** A natural magnet pulls the nearest things toward it, which is what nearest-neighbour search does; it sits next to Fulcrum as another physical object with a mechanical meaning.
+
+### D-002: Repository
+- **Date:** 2026-12-15
+- **Question:** Where does the code live, and who creates the README and licence?
+- **Answer:** A private GitHub repository created empty by Adi. The README and licence are written in the repo, not by GitHub. The local working copy is its own git repository; local tool files are excluded through `.git/info/exclude`, as in Fulcrum.
+- **Reason:** Adi's choice.
+
+### D-003: Commit authorship
+- **Date:** 2026-12-15
+- **Question:** How are commits attributed?
+- **Answer:** Commits are authored by Adi's account, with no co-author trailers or tool credits in commits, PR bodies, the README, result files or committed paths.
+- **Reason:** Carried over from Fulcrum and Praxis.
+
+### D-004: Timing
+- **Date:** 2026-12-15
+- **Question:** How much time per week, and is there a deadline?
+- **Answer:** No hard deadline, but as soon as possible: Lodestone is needed as a clear signal for internship applications.
+- **Reason:** Adi's answer. Plan phases so that each one ends in something presentable, in case applications start before the end.
+
+### D-005: What to protect when time runs short
+- **Date:** 2026-12-15
+- **Question:** Engine depth (Part A) or the ML layer (Part B) first?
+- **Answer:** Protect the depth axis and a minimal end-to-end ML loop (BEIR baseline plus one trained model). The service layer (WAL, network API, crash recovery) is the first thing cut.
+- **Reason:** The service layer differentiates least and costs the most time; the ML loop fills the gap in the portfolio.
+
+### D-006: Audience
+- **Date:** 2026-12-15
+- **Question:** Which recruiters does the README speak to first?
+- **Answer:** ML infrastructure. The README leads with the filtered-search result and with how the engine's approximations change end-to-end retrieval quality.
+- **Reason:** It connects the C++ systems work Adi already has to the ML side the portfolio lacks.
+
+### D-007: Who writes the code
+- **Date:** 2026-12-15
+- **Question:** How is writing the code split?
+- **Answer:** Adi reviews and merges every change. Non-obvious choices are explained in code comments and in `docs/`, so each review doubles as learning.
+- **Reason:** Speed, while keeping every design choice one Adi can explain and defend in an interview.
+
+### D-008: Depth axis
+- **Date:** 2026-12-15
+- **Question:** Which hard problem does the engine attack beyond stock HNSW?
+- **Answer:** Filtered search: recall@10 must hold up as the filter becomes very selective. Known approaches (pre-filtering, post-filtering with over-fetch, filter-aware traversal such as ACORN, Filtered-DiskANN) are surveyed in `docs/` before any implementation.
+- **Reason:** Stock HNSW fails measurably here, and metadata filters carry straight into the retrieval layer.
+
+### D-009: Filter semantics
+- **Date:** 2026-12-15
+- **Question:** What predicate can a query carry?
+- **Answer:** Each vector has a set of integer labels and one numeric attribute. A query filter is: any-of a set of labels, AND the attribute within a closed range. Either part may be absent.
+- **Reason:** Covers the label-style and range-style benchmarks without a query language; boolean expressions are left out.
+
+### D-010: Primary platform
+- **Date:** 2026-12-15
+- **Question:** Which platform is primary for C++ development and headline benchmarks?
+- **Answer:** Ubuntu under WSL2 with GCC is primary, and headline numbers come from it. CI also builds and tests with MSVC on Windows, and pinned hashes must match on both.
+- **Reason:** ThreadSanitizer and perf exist only on Linux, and GCC was 1.5 to 2 times faster than MSVC in Fulcrum; the MSVC build keeps portability honest.
+
+### D-011: Library or service
+- **Date:** 2026-12-15
+- **Question:** Library first or service first, and which network API?
+- **Answer:** A C++ library with Python bindings first. The service phase adds a small HTTP/JSON server.
+- **Reason:** Avoids a protobuf/gRPC build on Windows, and the service layer is the first cut if time runs short (D-005).
+
+### D-012: Reproduction criterion against hnswlib
+- **Date:** 2026-12-15
+- **Question:** What margin counts as reproducing hnswlib?
+- **Answer:** Within 20% of hnswlib's queries per second at equal recall@10, single-threaded search, same M and efConstruction, on SIFT-1M and GloVe-100, across recall@10 from 0.80 to 0.99. Fixed before any tuning; a miss is reported, not re-defined.
+- **Reason:** Reachable by a careful SIMD implementation without copying hnswlib's internals, and tight enough to mean something.
+
+### D-013: Filtered-search datasets
+- **Date:** 2026-12-15
+- **Question:** Which datasets carry the filtered-search result?
+- **Answer:** All three: (1) synthetic labels and attributes on SIFT-1M and GloVe-100, sweeping selectivity and filter-query correlation; (2) the real metadata of the locally embedded corpus; (3) the BigANN-2023 filtered track (YFCC tags), at a size still to be decided.
+- **Reason:** Synthetic gives a controlled sweep, real metadata makes the headline realistic, and YFCC makes it comparable with published results.
+
+### D-014: Reference baselines
+- **Date:** 2026-12-15
+- **Question:** Which libraries are the baselines?
+- **Answer:** hnswlib (including its filter callback) and FAISS (HNSW, IVF-PQ for the quantization curve, and its ACORN index for filtered search, availability to be confirmed in the installed version). Brute force with an exact pre-filter is always the ground truth.
+- **Reason:** hnswlib is the reproduction target; FAISS gives a second reference and the strongest filtered baseline.
+
+### D-015: Determinism of index construction
+- **Date:** 2026-12-15
+- **Question:** How strict is determinism for the index build?
+- **Answer:** The seeded single-threaded build is byte-identical across runs and compilers, and its hash is pinned in tests and CI. A multithreaded build is offered for speed; it is checked by recall, not by hash.
+- **Reason:** Keeps the Fulcrum guarantee where it is cheap; a deterministic parallel build is extra work with little payoff.
+
+### D-016: Embedding model
+- **Date:** 2026-12-15
+- **Question:** Which open embedding model is the off-the-shelf baseline?
+- **Answer:** `BAAI/bge-base-en-v1.5` (768 dimensions, MIT licence), run locally on the RTX 4060.
+- **Reason:** Strong BEIR baseline that can be fully fine-tuned in 8 GB of VRAM.
+
+### D-017: What gets trained
+- **Date:** 2026-12-15
+- **Question:** Fine-tune the embedder or train a re-ranker?
+- **Answer:** Fine-tune the embedder. The fine-tuned vectors are re-embedded and re-indexed in Lodestone and measured through it.
+- **Reason:** The improvement then runs through the engine rather than beside it. Gains on small training sets may be modest; a null or negative result is reported as such.
+
+### D-018: BEIR datasets
+- **Date:** 2026-12-15
+- **Question:** Which BEIR datasets are used?
+- **Answer:** SciFact, NFCorpus and TREC-COVID. FiQA is excluded as finance.
+- **Reason:** SciFact and NFCorpus have training splits; TREC-COVID has real dates and sources for filters and is large enough (171k documents) for approximation to matter, though its 50 queries give wide intervals.
+
+### D-019: Large embedded corpus
+- **Date:** 2026-12-15
+- **Question:** Which larger corpus is embedded locally for 768-d engine benchmarks and real-metadata filters?
+- **Answer:** About 1M arXiv abstracts. arXiv categories become labels and the submission date becomes the numeric attribute (D-009). The licence of the exact source is checked before download.
+- **Reason:** Real multi-label metadata and dates with nothing invented; about 3 GB at 768 dimensions in float32.
+
+### D-020: Fine-tuning data and held-out splits
+- **Date:** 2026-12-15
+- **Question:** What trains the fine-tune, and what is it judged on?
+- **Answer:** Train on the SciFact and NFCorpus training splits. Checkpoints are chosen on a dev set: NFCorpus's own dev split, and for SciFact a slice of its training queries carved off by a fixed seed before training. The official BEIR test splits of both are evaluated once, at the end. TREC-COVID is never used for training or selection; it is an out-of-domain check for regressions.
+- **Reason:** Test queries are never seen while tuning, and TREC-COVID shows whether the fine-tune hurts a domain it wasn't trained on.
+
+### D-021: Success criterion for the fine-tune
+- **Date:** 2026-12-15
+- **Question:** What decides whether the fine-tune worked?
+- **Answer:** The gain in nDCG@10 over off-the-shelf bge-base on the held-out test queries, with a 95% paired bootstrap interval over queries lying entirely above zero. Recall@100 is reported alongside. How the two test sets combine into one verdict is settled in D-024.
+- **Reason:** A plain significance bar fixed before training; the size of the gain is reported, not gated.
+
+### D-022: YFCC size
+- **Date:** 2026-12-15
+- **Question:** How much of the BigANN-2023 YFCC filtered set is used?
+- **Answer:** A 1M-vector subset drawn with a fixed seed, with its own brute-force filtered ground truth. The README states that it is not directly comparable with published 10M results.
+- **Reason:** Real tag structure at a size that fits the laptop and builds quickly.
+
+### D-023: Change workflow
+- **Date:** 2026-12-15
+- **Question:** How do changes reach `main`?
+- **Answer:** One branch and pull request per reviewable step. CI must pass; Adi reviews and merges. Commit messages are plain imperative sentences, as in Fulcrum, with no co-author trailers (D-003).
+- **Reason:** Adi reviews every change (D-007); a PR is the review gate.
+
+### D-024: One verdict from two test sets
+- **Date:** 2026-12-15
+- **Question:** How do SciFact and NFCorpus combine into the D-021 verdict?
+- **Answer:** Both must pass separately: the 95% paired bootstrap interval of the nDCG@10 gain lies above zero on SciFact and, separately, on NFCorpus.
+- **Reason:** Strictest and simplest to defend; the larger set can't carry the smaller.
+
+### D-025: Visibility
+- **Date:** 2026-12-15
+- **Question:** When does the repository go public?
+- **Answer:** After Phase 1 lands (repository, CI, brute-force baseline). Adi changes visibility himself.
+- **Reason:** Public repositories get free Actions minutes for the sanitizer and MSVC builds and free GitHub Pages; private ones on GitHub Free get 2,000 minutes a month with Windows at double rate.
+
+### D-026: Report site
+- **Date:** 2026-12-15
+- **Question:** What is the report site?
+- **Answer:** A Next.js static site at `lodestone.adityapanda.dev`, as for Fulcrum and Praxis, with charts, the trial registry, figures checked against the README on every build, and the engine compiled to WebAssembly running filtered search live over a small preset set.
+- **Reason:** Matches the existing reports; the live demo is what makes Fulcrum's report memorable.
+
+### D-027: Trial registry format
+- **Date:** 2026-12-15
+- **Question:** What format is `registry/trials.jsonl`?
+- **Answer:** Praxis's: hash-chained JSONL with `seq`, `prev_hash`, `hash`, `config`, `config_hash`, `code_version`, `metrics`, `corrects`, `note`, `recorded_at`. A trial is recorded before its result is used, and CI checks the file was only appended to.
+- **Reason:** Same audit trail as Praxis, and the checker can be adapted rather than re-invented.
+
+### D-028: Product quantization
+- **Date:** 2026-12-15
+- **Question:** How does PQ fit into the engine?
+- **Answer:** Inside HNSW: k-means codebooks trained in-engine, graph traversal on PQ codes with asymmetric distance computation, then an exact re-rank of the top candidates with the full vectors. The memory vs recall curve is compared with FAISS IVF-PQ.
+- **Reason:** One index type, so filtering and PQ compose instead of living in two code paths.
+
+### D-029: Deletes
+- **Date:** 2026-12-15
+- **Question:** How are vectors deleted?
+- **Answer:** Tombstones: a deleted node is excluded from results but still used for routing. Compaction reconnects its neighbours locally and frees its slot, without a full rebuild.
+- **Reason:** Keeps recall steady under deletes without paying for a rebuild.
+
+### D-030: WSL2 memory
+- **Date:** 2026-12-15
+- **Question:** How much RAM does WSL2 get?
+- **Answer:** 12 GB, set with `memory=12GB` in `%UserProfile%\.wslconfig`; it applies after `wsl --shutdown`.
+- **Reason:** The 1M x 768-d arXiv set, its index and the baselines don't fit comfortably in the default 7 GB.
+
+### D-031: Licence and toolchains
+- **Date:** 2026-12-15
+- **Question:** Confirm the licence and toolchains.
+- **Answer:** MIT licence. C++20 with CMake and GoogleTest. Python 3.12 with uv, ruff, mypy and pytest; bindings with pybind11 built by scikit-build-core. CI runs a plain GCC build, an ASan + UBSan build, a TSan build and an MSVC build.
+- **Reason:** The same stack as Fulcrum and Praxis.
+
+### D-032: Vector and ground-truth file format
+- **Date:** 2026-12-15
+- **Question:** Which on-disk format holds input vectors and ground truth?
+- **Answer:** BigANN's: `.fbin` (float32), `.u8bin` (uint8) and `.ibin` (int32), each a little-endian uint32 count and uint32 dimension followed by row-major data. ANN-benchmarks HDF5 files are converted once by a Python tool. The index's own format is a separate decision (Phase 2).
+- **Reason:** YFCC loads as published, files can be memory-mapped as one array, and numpy writes them directly.
+
+### D-033: Phase 1 dependencies
+- **Date:** 2026-12-15
+- **Question:** Which dependencies may Phase 1 add?
+- **Answer:** GoogleTest (a pinned release fetched by CMake, as in Fulcrum), and numpy and h5py in the Python tools' development group, used only to convert the HDF5 datasets.
+- **Reason:** The minimum for tests and dataset conversion.
+
+### D-034: Data directory
+- **Date:** 2026-12-15
+- **Question:** Where do datasets, ground truth and indexes live?
+- **Answer:** Outside the repository, at `~/lodestone-data` on WSL2's own ext4 file system, set by the `LODESTONE_DATA` environment variable.
+- **Reason:** Reading Windows drives from WSL2 goes through a slow file bridge that would skew benchmarks and memory-mapping.
