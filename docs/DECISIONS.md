@@ -268,3 +268,12 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
   - The verdict passes only if Lodestone's QPS is at least 0.80 × hnswlib's at every recall level from 0.80 to 0.99 that both fronts reach, for every dataset and M. A setting with no shared level counts against the verdict and is still reported.
   - Every point is recorded in the trial registry before the comparison runs, and the report tool refuses unrecorded points.
 - **Reason:** It turns D-012 into a rule that can't be bent after the fact. The verdict uses the worst ratio, not an average, and the whole grid of settings is reported, not a chosen one.
+
+### D-042: Fix the parallel build's lost links, and rerun the reproduction
+- **Date:** 2026-12-15
+- **Question:** The first reproduction run exposed a bug in Lodestone's parallel build. How is it fixed, and what happens to the run?
+- **Answer:**
+  - **The bug.** A node still being inserted could gain a link from another thread, which the node's own insert then overwrote.
+  - **The fix.** The insert now merges such links into its list, with the usual heuristic pruning if the list overflows. That keeps to one node lock at a time and stays clean under ThreadSanitizer. hnswlib's approach, holding the node's lock for the whole insert, nests node locks, and ThreadSanitizer reports that as a lock-order cycle.
+  - **The runs.** Run 1 stays in the record with its commit and verdict. The whole protocol is rerun unchanged on the fixed commit as run 2, and both are reported. The README uses run 2.
+- **Reason:** One lock at a time is easier to reason about and keeps the TSan build meaningful without suppressions. Rerunning everything, and not only the affected points, keeps the comparison within one session and avoids choosing which results to redo.

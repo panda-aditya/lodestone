@@ -19,7 +19,7 @@ At equal recall@10, single-threaded search, with the same M and efConstruction, 
 | Order | For each dataset and M, Lodestone then hnswlib, back to back in one session |
 | Machine | Ryzen 9 8945HS, Ubuntu on WSL2, GCC 15.2 Release, on AC power; power source and plan recorded |
 
-The command is `scripts/hnsw_repro.sh results/hnsw_repro/raw`. Every point it produces is recorded in `registry/trials.jsonl` (`python -m lodestone.hnsw_repro record`) before the comparison is computed from it.
+The command is `scripts/hnsw_repro.sh results/hnsw_repro/runN`. Every point it produces is recorded in `registry/trials.jsonl` (`python -m lodestone.hnsw_repro record results/hnsw_repro/runN`) before the comparison is computed from it.
 
 ## Comparison
 
@@ -42,3 +42,27 @@ Build time and index size are reported for both libraries but are not part of th
 ## Before this protocol
 
 A smoke run on the first 100,000 SIFT vectors and 1,000 queries (M 16, efConstruction 100, ef 10, 40 and 160, 3 repeats) checked that the harness works for both libraries. It is recorded in the registry as `hnsw-smoke` and is not part of any result.
+
+## Runs
+
+| Run | Commit | Registry study | Why |
+|---|---|---|---|
+| 1 | `7c114e6` | `hnsw-repro` | The protocol as fixed above. |
+| 2 | the fix below | `hnsw-repro-run2` | Run 1's data showed a bug in Lodestone's parallel build. |
+
+**Why there is a second run.** In run 1, Lodestone's recall on SIFT levelled off below hnswlib's at the top of the range. At M 32, ef 768 and 1024, Lodestone reached 0.9995 and hnswlib 1.0000, and more ef didn't help. That pointed at the graph rather than the search. The cause was a lost update in the parallel build:
+
+1. A thread searching from the level above could reach a node whose insert was still running.
+2. It linked to that node and added the node's link back to it.
+3. The node's own insert then wrote its link list over that link.
+
+ThreadSanitizer can't see this, because every access was under a lock. hnswlib avoids it by holding a node's lock for its whole insert. Lodestone now merges such links into the node's list instead, so it never holds two node locks at once. A test that fails on the old code within a few seeds now guards it. The single-threaded build never took that path, so its pinned hash is unchanged.
+
+**How the two runs are used.** Run 2 repeats the protocol exactly, on the fixed commit, and is recorded as its own study. Both runs and both verdicts are reported. The README's figures come from run 2, because that is the code in the repository. Run 1 isn't dropped or replaced. Nothing else changes between the runs, and no part of the protocol was adjusted after seeing run 1's results.
+
+**Disturbed timings in run 1.** Some of run 1's hnswlib points on SIFT were slowed by something outside the benchmark:
+
+- At M 32, ef 64 ran at 2,262 QPS, below ef 128's 2,350, with its timed passes spread from 1,782 to 2,576.
+- At M 48, ef 384 to 1,024 ran at about half of Lodestone's QPS, against near parity everywhere else on that curve.
+
+The protocol keeps one measurement per setting, so these points stand in run 1's verdict. In particular, they raise its SIFT M 32 and M 48 ratios. Run 2 is a second sample of the same points.

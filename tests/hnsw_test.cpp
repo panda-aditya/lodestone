@@ -248,6 +248,33 @@ TEST(Hnsw, ParallelBuildKeepsRecall) {
     EXPECT_GE(recall(index, base, queries, Metric::L2, 10, 128), 0.95);
 }
 
+// While no list can overflow, nothing is ever pruned, so every link the build
+// makes is two-way: if a links to b on a level, b links to a. A parallel build
+// once lost links here: a thread reached a node still being inserted, linked
+// it both ways, and the node's own insert then wrote its list over the link
+// back. With 64 points and M = 32 no level-0 list fills (63 others, capacity
+// 64), and the few nodes above level 0 are far fewer than the 32 an upper
+// list holds; 16 threads keep many inserts in flight at once.
+TEST(Hnsw, ParallelBuildKeepsEveryLinkTwoWayWhenNothingIsPruned) {
+    int checked = 0;
+    for (std::uint64_t seed = 0; seed < 400; ++seed) {
+        const auto base = data(1000 + seed, 64, 4);
+        const auto index = build(base, Metric::L2, {.M = 32, .ef_construction = 64, .seed = seed}, 16);
+        for (std::uint32_t a = 0; a < index.size(); ++a) {
+            for (int level = 0; level <= index.level(a); ++level) {
+                for (const std::uint32_t b : index.links(a, level)) {
+                    const auto back = index.links(b, level);
+                    ASSERT_NE(std::find(back.begin(), back.end(), a), back.end())
+                        << "seed " << seed << ": " << a << " -> " << b << " on level " << level
+                        << " has no link back";
+                    ++checked;
+                }
+            }
+        }
+    }
+    EXPECT_GT(checked, 0);
+}
+
 TEST(Hnsw, ConcurrentSearchesMatchSequentialOnes) {
     const auto base = data(20, 2000, 16);
     const auto queries = data(21, 64, 16);

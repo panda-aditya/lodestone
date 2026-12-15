@@ -352,11 +352,36 @@ struct HnswIndex::Impl {
     template <bool Locked>
     std::uint32_t connect(std::uint32_t id, const std::vector<Neighbor>& sorted, int level) {
         const std::vector<Neighbor> selected = select(sorted, params.M);
+        const std::uint32_t cap = level == 0 ? m0 : params.M;
         {
             const Guard<Locked> guard(*this, id);
-            write_links(id, level, selected);
+            std::uint32_t* own = links_ptr(id, level);
+            if (own[0] == 0) {
+                write_links(id, level, selected);
+            } else {
+                // Parallel build only. Another thread's search reached this
+                // node from the level above before this insert got here, chose
+                // it as a neighbour and already added its link back to this
+                // list. Writing `selected` over the list would drop that link
+                // and leave the graph one-way there, so merge instead, pruning
+                // with the heuristic if the list overflows, exactly as when a
+                // link arrives at a full list later. (hnswlib holds the node's
+                // lock for its whole insert to the same end, which needs two
+                // node locks at once; this keeps to one.)
+                std::vector<Neighbor> pool = selected;
+                for (std::uint32_t j = 1; j <= own[0]; ++j) {
+                    const std::uint32_t other = own[j];
+                    const bool known = std::any_of(selected.begin(), selected.end(),
+                                                   [other](const Neighbor& s) { return s.id == other; });
+                    if (!known) pool.push_back({dist(vec(id), vec(other)), other});
+                }
+                if (pool.size() > cap) {
+                    std::sort(pool.begin(), pool.end());
+                    pool = select(pool, cap);
+                }
+                write_links(id, level, pool);
+            }
         }
-        const std::uint32_t cap = level == 0 ? m0 : params.M;
         for (const Neighbor& s : selected) {
             const Guard<Locked> guard(*this, s.id);
             std::uint32_t* l = links_ptr(s.id, level);
