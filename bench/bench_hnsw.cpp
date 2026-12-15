@@ -2,13 +2,15 @@
 // sweep ef and measure recall@k and single-threaded queries per second, by
 // the method in docs/BENCHMARKING.md.
 //
-//   lodestone_bench_hnsw --data DIR --metric l2|cosine --lib lodestone|hnswlib
+//   lodestone_bench_hnsw --data DIR --metric l2|cosine --lib lodestone|hnswlib|both
 //       --M 16 --ef-construction 200 [--seed 0] [--build-threads 8]
 //       [--ef 10,20,40] [--k 10] [--repeats 5] [--search-cpu 2]
 //
 // DIR holds base.fbin, query.fbin, gt.ibin and gt_dist.fbin (from
 // lodestone_ground_truth). Output is JSON lines on stdout: one "build" line,
-// then one "search" line per ef.
+// then one "search" line per ef. With --lib both, both libraries are built in
+// one process and their timed passes alternate (D-043): two build lines,
+// then two search lines per ef.
 //
 // Recall@k follows D-035: a returned id counts if its distance to the query,
 // recomputed with Lodestone's kernels, is at most the k-th exact distance.
@@ -19,6 +21,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <exception>
 #include <filesystem>
 #include <optional>
@@ -60,7 +63,7 @@ struct Args {
 [[noreturn]] void usage(const char* error) {
     std::fprintf(stderr,
                  "error: %s\nusage: lodestone_bench_hnsw --data DIR --metric l2|cosine "
-                 "--lib lodestone|hnswlib --M M --ef-construction EF [--seed S] "
+                 "--lib lodestone|hnswlib|both --M M --ef-construction EF [--seed S] "
                  "[--build-threads N] [--ef 10,20,...] [--k K] [--repeats R] [--search-cpu C]\n",
                  error);
     std::exit(2);
@@ -94,7 +97,7 @@ Args parse(int argc, char** argv) {
         }
     }
     if (a.data.empty()) usage("--data is required");
-    if (a.lib != "lodestone" && a.lib != "hnswlib") usage("--lib must be lodestone or hnswlib");
+    if (a.lib != "lodestone" && a.lib != "hnswlib" && a.lib != "both") usage("--lib must be lodestone, hnswlib or both");
     if (a.repeats < 1 || a.efs.empty() || a.k == 0) usage("need k >= 1, repeats >= 1 and at least one ef");
     return a;
 }
@@ -125,6 +128,21 @@ double median(std::vector<double> v) {
     return n % 2 == 1 ? v[n / 2] : 0.5 * (v[n / 2 - 1] + v[n / 2]);
 }
 
+// UTC wall-clock time, ISO 8601, so search blocks can be lined up with the
+// load samples taken outside the benchmark.
+std::string utc_now() {
+    const std::time_t t = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+    std::tm tm{};
+#ifdef _WIN32
+    gmtime_s(&tm, &t);
+#else
+    gmtime_r(&t, &tm);
+#endif
+    char buf[32];
+    std::strftime(buf, sizeof buf, "%Y-%m-%dT%H:%M:%SZ", &tm);
+    return buf;
+}
+
 const char* metric_name(lodestone::Metric m) { return m == lodestone::Metric::L2 ? "l2" : "cosine"; }
 
 int run(const Args& a) {
@@ -144,75 +162,108 @@ int run(const Args& a) {
     const std::size_t dim = base.cols;
     const std::size_t nq = queries.rows;
 
-    // Build.
-    std::optional<lodestone::HnswIndex> ours;
-    std::optional<lodestone::bench::HnswlibIndex> theirs;
-    const auto t0 = Clock::now();
-    if (a.lib == "lodestone") {
-        ours.emplace(dim, a.metric, lodestone::HnswParams{a.m, a.ef_construction, a.seed}, base.rows);
-        ours->add_all(base_raw, a.build_threads);
-    } else {
-        theirs.emplace(dim, a.metric == lodestone::Metric::Cosine, base.rows, a.m, a.ef_construction, a.seed);
-        theirs->add_all(base.data.data(), base.rows, a.build_threads);
-    }
-    const double build_s = seconds_since(t0);
-    const std::size_t memory = ours ? ours->memory_bytes() : theirs->memory_bytes();
+    const bool want_ours = a.lib != "hnswlib";
+    const bool want_theirs = a.lib != "lodestone";
+    const char* mode = a.lib == "both" ? "interleaved" : "alone";
     const auto info = lodestone::build_info();
-    std::printf(
-        "{\"type\":\"build\",\"lib\":\"%s\",\"dataset\":\"%s\",\"metric\":\"%s\",\"n\":%zu,\"dim\":%zu,"
-        "\"M\":%u,\"ef_construction\":%u,\"seed\":%llu,\"build_threads\":%u,\"build_seconds\":%.3f,"
-        "\"index_bytes\":%zu,\"lodestone_kernels\":\"%s\",\"compiler\":\"%s\",\"build_type\":\"%s\"}\n",
-        a.lib.c_str(), a.data.filename().string().c_str(), metric_name(a.metric), base.rows, dim, a.m,
-        a.ef_construction, static_cast<unsigned long long>(a.seed), a.build_threads, build_s, memory,
-        std::string(lodestone::to_string(lodestone::active_isa())).c_str(), std::string(info.compiler).c_str(),
-        std::string(info.build_type).c_str());
-    std::fflush(stdout);
-
-    // Search: one thread, pinned.
-    pin_to_cpu(a.search_cpu);
-    std::vector<std::uint32_t> ids(nq * a.k);
-    std::vector<std::uint32_t> found(nq);
-    std::uint64_t checksum = 0;  // keeps the compiler from dropping a pass
-    const auto pass = [&](std::size_t ef) {
-        const auto start = Clock::now();
-        if (ours) {
-            for (std::size_t q = 0; q < nq; ++q) {
-                const auto r = ours->search(queries_raw.row(q), a.k, ef);
-                found[q] = static_cast<std::uint32_t>(r.size());
-                for (std::size_t j = 0; j < r.size(); ++j) ids[q * a.k + j] = r[j].id;
-            }
-        } else {
-            theirs->set_ef(ef);
-            for (std::size_t q = 0; q < nq; ++q) {
-                found[q] = static_cast<std::uint32_t>(theirs->search(queries.row(q).data(), a.k, ids.data() + q * a.k));
-            }
-        }
-        const double s = seconds_since(start);
-        checksum += ids[0] + found[nq - 1];
-        return s;
+    const auto print_build = [&](const char* lib, double seconds, std::size_t bytes) {
+        std::printf(
+            "{\"type\":\"build\",\"lib\":\"%s\",\"dataset\":\"%s\",\"metric\":\"%s\",\"n\":%zu,\"dim\":%zu,"
+            "\"M\":%u,\"ef_construction\":%u,\"seed\":%llu,\"build_threads\":%u,\"build_seconds\":%.3f,"
+            "\"index_bytes\":%zu,\"lodestone_kernels\":\"%s\",\"compiler\":\"%s\",\"build_type\":\"%s\"}\n",
+            lib, a.data.filename().string().c_str(), metric_name(a.metric), base.rows, dim, a.m,
+            a.ef_construction, static_cast<unsigned long long>(a.seed), a.build_threads, seconds, bytes,
+            std::string(lodestone::to_string(lodestone::active_isa())).c_str(), std::string(info.compiler).c_str(),
+            std::string(info.build_type).c_str());
+        std::fflush(stdout);
     };
 
-    for (const std::size_t ef : a.efs) {
-        pass(ef);  // warm-up, discarded
-        std::vector<double> qps;
-        for (int r = 0; r < a.repeats; ++r) qps.push_back(static_cast<double>(nq) / pass(ef));
-        // Recall of the last pass (every pass returns the same ids: search is deterministic).
+    // Build: Lodestone first, then hnswlib, from the same data and threads.
+    std::optional<lodestone::HnswIndex> ours;
+    std::optional<lodestone::bench::HnswlibIndex> theirs;
+    if (want_ours) {
+        const auto t0 = Clock::now();
+        ours.emplace(dim, a.metric, lodestone::HnswParams{a.m, a.ef_construction, a.seed}, base.rows);
+        ours->add_all(base_raw, a.build_threads);
+        print_build("lodestone", seconds_since(t0), ours->memory_bytes());
+    }
+    if (want_theirs) {
+        const auto t0 = Clock::now();
+        theirs.emplace(dim, a.metric == lodestone::Metric::Cosine, base.rows, a.m, a.ef_construction, a.seed);
+        theirs->add_all(base.data.data(), base.rows, a.build_threads);
+        print_build("hnswlib", seconds_since(t0), theirs->memory_bytes());
+    }
+
+    // Search: one thread, pinned. Each library keeps its own result buffers.
+    pin_to_cpu(a.search_cpu);
+    struct Results {
+        std::vector<std::uint32_t> ids, found;
+    };
+    Results ours_r{std::vector<std::uint32_t>(nq * a.k), std::vector<std::uint32_t>(nq)};
+    Results theirs_r{std::vector<std::uint32_t>(nq * a.k), std::vector<std::uint32_t>(nq)};
+    std::uint64_t checksum = 0;  // keeps the compiler from dropping a pass
+    const auto pass_ours = [&](std::size_t ef) {
+        const auto start = Clock::now();
+        for (std::size_t q = 0; q < nq; ++q) {
+            const auto r = ours->search(queries_raw.row(q), a.k, ef);
+            ours_r.found[q] = static_cast<std::uint32_t>(r.size());
+            for (std::size_t j = 0; j < r.size(); ++j) ours_r.ids[q * a.k + j] = r[j].id;
+        }
+        const double s = seconds_since(start);
+        checksum += ours_r.ids[0] + ours_r.found[nq - 1];
+        return s;
+    };
+    const auto pass_theirs = [&](std::size_t ef) {
+        const auto start = Clock::now();
+        theirs->set_ef(ef);
+        for (std::size_t q = 0; q < nq; ++q) {
+            theirs_r.found[q] = static_cast<std::uint32_t>(
+                theirs->search(queries.row(q).data(), a.k, theirs_r.ids.data() + q * a.k));
+        }
+        const double s = seconds_since(start);
+        checksum += theirs_r.ids[0] + theirs_r.found[nq - 1];
+        return s;
+    };
+    // Recall of the last pass (every pass returns the same ids: search is deterministic).
+    const auto recall_of = [&](const Results& r) {
         std::size_t hits = 0;
         for (std::size_t q = 0; q < nq; ++q) {
             const float kth = gt_dist.row(q)[a.k - 1];
-            for (std::size_t j = 0; j < found[q]; ++j) {
-                const std::uint32_t id = ids[q * a.k + j];
+            for (std::size_t j = 0; j < r.found[q]; ++j) {
+                const std::uint32_t id = r.ids[q * a.k + j];
                 hits += lodestone::distance(a.metric, queries.row(q).data(), base.row(id).data(), dim) <= kth;
             }
         }
-        const double recall = static_cast<double>(hits) / static_cast<double>(nq * a.k);
-        std::printf(
-            "{\"type\":\"search\",\"lib\":\"%s\",\"dataset\":\"%s\",\"M\":%u,\"ef_construction\":%u,"
-            "\"ef\":%zu,\"k\":%zu,\"queries\":%zu,\"recall\":%.6f,\"qps_median\":%.1f,\"qps_min\":%.1f,"
-            "\"qps_max\":%.1f,\"repeats\":%d,\"search_cpu\":%d}\n",
-            a.lib.c_str(), a.data.filename().string().c_str(), a.m, a.ef_construction, ef, a.k, nq, recall,
-            median(qps), *std::min_element(qps.begin(), qps.end()), *std::max_element(qps.begin(), qps.end()),
-            a.repeats, a.search_cpu);
+        return static_cast<double>(hits) / static_cast<double>(nq * a.k);
+    };
+
+    for (const std::size_t ef : a.efs) {
+        const std::string utc_start = utc_now();
+        // A warm-up pass of each, discarded. Then, with both libraries, their
+        // timed passes alternate L H, H L, L H, ... so that a change in the
+        // machine's speed during the block falls on both about equally.
+        if (ours) pass_ours(ef);
+        if (theirs) pass_theirs(ef);
+        std::vector<double> ours_qps, theirs_qps;
+        for (int r = 0; r < a.repeats; ++r) {
+            const bool ours_first = r % 2 == 0;
+            if (ours && ours_first) ours_qps.push_back(static_cast<double>(nq) / pass_ours(ef));
+            if (theirs) theirs_qps.push_back(static_cast<double>(nq) / pass_theirs(ef));
+            if (ours && !ours_first) ours_qps.push_back(static_cast<double>(nq) / pass_ours(ef));
+        }
+        const std::string utc_end = utc_now();
+        const auto print_search = [&](const char* lib, const Results& r, const std::vector<double>& qps) {
+            std::printf(
+                "{\"type\":\"search\",\"lib\":\"%s\",\"dataset\":\"%s\",\"M\":%u,\"ef_construction\":%u,"
+                "\"ef\":%zu,\"k\":%zu,\"queries\":%zu,\"recall\":%.6f,\"qps_median\":%.1f,\"qps_min\":%.1f,"
+                "\"qps_max\":%.1f,\"repeats\":%d,\"search_cpu\":%d,\"mode\":\"%s\",\"utc_start\":\"%s\","
+                "\"utc_end\":\"%s\"}\n",
+                lib, a.data.filename().string().c_str(), a.m, a.ef_construction, ef, a.k, nq, recall_of(r),
+                median(qps), *std::min_element(qps.begin(), qps.end()), *std::max_element(qps.begin(), qps.end()),
+                a.repeats, a.search_cpu, mode, utc_start.c_str(), utc_end.c_str());
+        };
+        if (ours) print_search("lodestone", ours_r, ours_qps);
+        if (theirs) print_search("hnswlib", theirs_r, theirs_qps);
         std::fflush(stdout);
     }
     std::fprintf(stderr, "checksum %llu\n", static_cast<unsigned long long>(checksum));

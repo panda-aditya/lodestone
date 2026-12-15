@@ -277,3 +277,17 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
   - **The fix.** The insert now merges such links into its list, with the usual heuristic pruning if the list overflows. That keeps to one node lock at a time and stays clean under ThreadSanitizer. hnswlib's approach, holding the node's lock for the whole insert, nests node locks, and ThreadSanitizer reports that as a lock-order cycle.
   - **The runs.** Run 1 stays in the record with its commit and verdict. The whole protocol is rerun unchanged on the fixed commit as run 2, and both are reported. The README uses run 2.
 - **Reason:** One lock at a time is easier to reason about and keeps the TSan build meaningful without suppressions. Rerunning everything, and not only the affected points, keeps the comparison within one session and avoids choosing which results to redo.
+
+### D-043: Interleave the two libraries and log outside load in speed comparisons
+- **Date:** 2026-12-15
+- **Question:** Runs 1 and 2 of the hnswlib reproduction were each disturbed by changes in the laptop's speed while one library was being timed. How should speed comparisons be measured from now on?
+- **Answer:**
+  - **Interleaving.** Both libraries are built in one process, and their timed passes alternate in A B, B A order for each ef.
+  - **Outside load.** A sampler logs the CPU used by Windows processes other than the WSL2 VM every 5 s.
+  - **Remeasuring.** A setting whose search ran under a mean outside load above 1.0 logical CPU is measured once more at the end of the sweep. The second measurement is used, and is listed as still flagged if it is also above the limit.
+  - **Run 3.** The reproduction runs again in full under this amendment, and run 3's verdict is the reported one. Runs 1 and 2 stay on record. Everything else in D-041 is unchanged.
+- **Reason:**
+  - The verdict is a ratio between two libraries. Interleaving makes drift affect numerator and denominator alike, where sequential timing let it fall on one side: run 1 flattered Lodestone, run 2 went either way.
+  - Logging the load makes a disturbed setting visible from data that doesn't depend on its result.
+  - The rule for which settings to remeasure was fixed before run 3.
+  - The 1.0 CPU limit is a judgement. A second heavy job on this laptop measured 3–8 CPUs, but the level with only background apps hasn't been measured yet; run 3's load log will show it, and it is reported. Interleaving, not the limit, is what protects the ratio.
