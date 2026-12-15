@@ -24,7 +24,12 @@ def sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     source = tmp_path / "published.hdf5"
     make_hdf5(source)
     monkeypatch.setattr(datasets, "MANIFEST_PATH", tmp_path / "manifest.json")
+    canonical = source.read_bytes()
     monkeypatch.setattr(datasets, "download", lambda url, dest: shutil.copyfile(source, dest))
+    monkeypatch.setattr(datasets, "remote_size", lambda url: len(canonical))
+    monkeypatch.setattr(
+        datasets, "fetch_range", lambda url, start, length: canonical[start : start + length]
+    )
     (tmp_path / "data" / "raw").mkdir(parents=True)
     return tmp_path
 
@@ -72,3 +77,31 @@ def test_out_of_range_neighbour_ids_are_refused(tmp_path: Path) -> None:
         f["neighbors"][0, 0] = 50
     with pytest.raises(datasets.ManifestError, match="outside"):
         datasets.convert(src, tmp_path / "out", "l2")
+
+
+def test_record_compares_the_mirror_with_the_canonical_file(sandbox: Path) -> None:
+    datasets.fetch("sift-128-euclidean", record=True, root=sandbox / "data")
+    entry = datasets.load_manifest()["sift-128-euclidean"]
+    assert entry["downloaded_from"].startswith("https://huggingface.co/")
+    check = entry["canonical_check"]
+    assert check["url"] == "http://ann-benchmarks.com/sift-128-euclidean.hdf5"
+    # The fake file is smaller than one sample, so all of it is compared.
+    assert check["offsets"] == [0]
+    assert check["bytes_compared"] == entry["bytes"]
+
+
+def test_mirror_that_differs_from_the_canonical_file_is_refused(
+    sandbox: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(datasets, "fetch_range", lambda url, start, length: b"x" * length)
+    with pytest.raises(datasets.ManifestError, match="differ"):
+        datasets.fetch("sift-128-euclidean", record=True, root=sandbox / "data")
+    assert not datasets.MANIFEST_PATH.exists()
+
+
+def test_sample_offsets_cover_both_ends() -> None:
+    offsets = datasets.sample_offsets(1_000_000, samples=8, width=100)
+    assert offsets[0] == 0
+    assert offsets[-1] == 1_000_000 - 100
+    assert len(offsets) == 8
+    assert datasets.sample_offsets(50, width=100) == [0]
