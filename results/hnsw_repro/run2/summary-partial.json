@@ -1,0 +1,778 @@
+{
+  "threshold": 0.8,
+  "levels": [
+    0.8,
+    0.81,
+    0.82,
+    0.83,
+    0.84,
+    0.85,
+    0.86,
+    0.87,
+    0.88,
+    0.89,
+    0.9,
+    0.91,
+    0.92,
+    0.93,
+    0.94,
+    0.95,
+    0.96,
+    0.97,
+    0.98,
+    0.99
+  ],
+  "verdict": "not reproduced",
+  "settings": [
+    {
+      "dataset": "glove-100-angular",
+      "M": 8,
+      "levels_compared": 9,
+      "ratios": [
+        {
+          "recall": 0.8,
+          "ratio": 1.0484922299896016,
+          "lodestone_qps": 1862.3325735012947,
+          "hnswlib_qps": 1776.2006433941476
+        },
+        {
+          "recall": 0.81,
+          "ratio": 1.0794517109433317,
+          "lodestone_qps": 1687.6182496454953,
+          "hnswlib_qps": 1563.403191209626
+        },
+        {
+          "recall": 0.82,
+          "ratio": 1.1113253517100845,
+          "lodestone_qps": 1529.2947119439648,
+          "hnswlib_qps": 1376.0999059282842
+        },
+        {
+          "recall": 0.83,
+          "ratio": 1.0952176972218126,
+          "lodestone_qps": 1372.528722281968,
+          "hnswlib_qps": 1253.2017385800075
+        },
+        {
+          "recall": 0.84,
+          "ratio": 1.0556442678695015,
+          "lodestone_qps": 1223.0149061729082,
+          "hnswlib_qps": 1158.5483324237564
+        },
+        {
+          "recall": 0.85,
+          "ratio": 0.9957623063014296,
+          "lodestone_qps": 1064.9283414495783,
+          "hnswlib_qps": 1069.4603869924067
+        },
+        {
+          "recall": 0.86,
+          "ratio": 0.9155696981513806,
+          "lodestone_qps": 902.5924686619444,
+          "hnswlib_qps": 985.8260605220571
+        },
+        {
+          "recall": 0.87,
+          "ratio": 0.8418353123714807,
+          "lodestone_qps": 765.0028013869287,
+          "hnswlib_qps": 908.7321357806766
+        },
+        {
+          "recall": 0.88,
+          "ratio": 0.8296363870780735,
+          "lodestone_qps": 652.3451013121347,
+          "hnswlib_qps": 786.3024229321144
+        }
+      ],
+      "build_seconds": {
+        "lodestone": 96.522,
+        "hnswlib": 129.259
+      },
+      "index_bytes": {
+        "lodestone": 561144470,
+        "hnswlib": 569417368
+      },
+      "min_ratio": 0.8296363870780735,
+      "median_ratio": 1.0484922299896016,
+      "max_ratio": 1.1113253517100845,
+      "min_ratio_at_recall": 0.88,
+      "passes": true
+    },
+    {
+      "dataset": "glove-100-angular",
+      "M": 16,
+      "levels_compared": 16,
+      "ratios": [
+        {
+          "recall": 0.8,
+          "ratio": 0.699210473802498,
+          "lodestone_qps": 2406.38594004295,
+          "hnswlib_qps": 3441.575934863167
+        },
+        {
+          "recall": 0.81,
+          "ratio": 0.6656105630257703,
+          "lodestone_qps": 2111.4506409600563,
+          "hnswlib_qps": 3172.2012213293374
+        },
+        {
+          "recall": 0.82,
+          "ratio": 0.6458175486809937,
+          "lodestone_qps": 1871.0917383840101,
+          "hnswlib_qps": 2897.245115443974
+        },
+        {
+          "recall": 0.83,
+          "ratio": 0.6266131118597926,
+          "lodestone_qps": 1658.094309918144,
+          "hnswlib_qps": 2646.1213123946723
+        },
+        {
+          "recall": 0.84,
+          "ratio": 0.6808982303672709,
+          "lodestone_qps": 1624.8421286349903,
+          "hnswlib_qps": 2386.321561973459
+        },
+        {
+          "recall": 0.85,
+          "ratio": 0.7504974682544178,
+          "lodestone_qps": 1612.3820111686423,
+          "hnswlib_qps": 2148.4176554504334
+        },
+        {
+          "recall": 0.86,
+          "ratio": 0.8272109174853918,
+          "lodestone_qps": 1600.0174442327348,
+          "hnswlib_qps": 1934.2315368570924
+        },
+        {
+          "recall": 0.87,
+          "ratio": 0.870105550001326,
+          "lodestone_qps": 1499.3249096867144,
+          "hnswlib_qps": 1723.152909074571
+        },
+        {
+          "recall": 0.88,
+          "ratio": 0.8922106081994694,
+          "lodestone_qps": 1362.0962346400456,
+          "hnswlib_qps": 1526.6532611496646
+        },
+        {
+          "recall": 0.89,
+          "ratio": 0.8585768965040639,
+          "lodestone_qps": 1148.5580369873337,
+          "hnswlib_qps": 1337.7462655517627
+        },
+        {
+          "recall": 0.9,
+          "ratio": 0.7898377037730479,
+          "lodestone_qps": 917.8169203955164,
+          "hnswlib_qps": 1162.0322960161473
+        },
+        {
+          "recall": 0.91,
+          "ratio": 0.7295896011072476,
+          "lodestone_qps": 736.1393101358467,
+          "hnswlib_qps": 1008.9772510719164
+        },
+        {
+          "recall": 0.92,
+          "ratio": 0.7213572595264515,
+          "lodestone_qps": 624.285212637704,
+          "hnswlib_qps": 865.4313856181718
+        },
+        {
+          "recall": 0.93,
+          "ratio": 0.7515291916592653,
+          "lodestone_qps": 554.0216811406971,
+          "hnswlib_qps": 737.1924966979648
+        },
+        {
+          "recall": 0.94,
+          "ratio": 0.8302053277098171,
+          "lodestone_qps": 516.2547513834209,
+          "hnswlib_qps": 621.839843894459
+        },
+        {
+          "recall": 0.95,
+          "ratio": 0.8784071957958265,
+          "lodestone_qps": 437.46583288616074,
+          "hnswlib_qps": 498.0216862748055
+        }
+      ],
+      "build_seconds": {
+        "lodestone": 163.973,
+        "hnswlib": 197.438
+      },
+      "index_bytes": {
+        "lodestone": 636154226,
+        "hnswlib": 644435696
+      },
+      "min_ratio": 0.6266131118597926,
+      "median_ratio": 0.7510133299568416,
+      "max_ratio": 0.8922106081994694,
+      "min_ratio_at_recall": 0.83,
+      "passes": false
+    },
+    {
+      "dataset": "sift-128-euclidean",
+      "M": 8,
+      "levels_compared": 20,
+      "ratios": [
+        {
+          "recall": 0.8,
+          "ratio": 1.045645337775147,
+          "lodestone_qps": 15155.803873319419,
+          "hnswlib_qps": 14494.210728818347
+        },
+        {
+          "recall": 0.81,
+          "ratio": 1.045424270202382,
+          "lodestone_qps": 14439.972470803343,
+          "hnswlib_qps": 13812.547577461477
+        },
+        {
+          "recall": 0.82,
+          "ratio": 1.0453319101413132,
+          "lodestone_qps": 13757.950861625264,
+          "hnswlib_qps": 13161.322952214665
+        },
+        {
+          "recall": 0.83,
+          "ratio": 1.0452395582399794,
+          "lodestone_qps": 13108.142158415441,
+          "hnswlib_qps": 12540.801823925905
+        },
+        {
+          "recall": 0.84,
+          "ratio": 1.045147214497654,
+          "lodestone_qps": 12489.024897195335,
+          "hnswlib_qps": 11949.536604944346
+        },
+        {
+          "recall": 0.85,
+          "ratio": 1.0450548789136174,
+          "lodestone_qps": 11899.14947501758,
+          "hnswlib_qps": 11386.14795749989
+        },
+        {
+          "recall": 0.86,
+          "ratio": 1.0449625514871481,
+          "lodestone_qps": 11337.134755861369,
+          "hnswlib_qps": 10849.321575904152
+        },
+        {
+          "recall": 0.87,
+          "ratio": 1.038076394798163,
+          "lodestone_qps": 10645.744204240124,
+          "hnswlib_qps": 10255.260843601029
+        },
+        {
+          "recall": 0.88,
+          "ratio": 1.0322860365771431,
+          "lodestone_qps": 9988.386442565217,
+          "hnswlib_qps": 9675.98716697238
+        },
+        {
+          "recall": 0.89,
+          "ratio": 1.0265279767962914,
+          "lodestone_qps": 9371.619476474361,
+          "hnswlib_qps": 9129.434061526903
+        },
+        {
+          "recall": 0.9,
+          "ratio": 1.0186055552028503,
+          "lodestone_qps": 8732.310976056855,
+          "hnswlib_qps": 8572.809103046624
+        },
+        {
+          "recall": 0.91,
+          "ratio": 1.0192362641702473,
+          "lodestone_qps": 8012.272672489044,
+          "hnswlib_qps": 7861.055335400352
+        },
+        {
+          "recall": 0.92,
+          "ratio": 1.0198673636654607,
+          "lodestone_qps": 7351.606413735772,
+          "hnswlib_qps": 7208.394616446677
+        },
+        {
+          "recall": 0.93,
+          "ratio": 1.020498853930299,
+          "lodestone_qps": 6745.416571761679,
+          "hnswlib_qps": 6609.920771378344
+        },
+        {
+          "recall": 0.94,
+          "ratio": 1.0025728354576957,
+          "lodestone_qps": 6014.693935743488,
+          "hnswlib_qps": 5999.258829906011
+        },
+        {
+          "recall": 0.95,
+          "ratio": 0.9608052752867623,
+          "lodestone_qps": 5113.465621145351,
+          "hnswlib_qps": 5322.062391486334
+        },
+        {
+          "recall": 0.96,
+          "ratio": 0.9411812742761271,
+          "lodestone_qps": 4360.664099502297,
+          "hnswlib_qps": 4633.181958338612
+        },
+        {
+          "recall": 0.97,
+          "ratio": 0.9681676821198374,
+          "lodestone_qps": 3739.433444183835,
+          "hnswlib_qps": 3862.3820163013634
+        },
+        {
+          "recall": 0.98,
+          "ratio": 0.9874123449066414,
+          "lodestone_qps": 3029.332149225642,
+          "hnswlib_qps": 3067.950451350759
+        },
+        {
+          "recall": 0.99,
+          "ratio": 1.007190350866619,
+          "lodestone_qps": 2054.906161882642,
+          "hnswlib_qps": 2040.236148126851
+        }
+      ],
+      "build_seconds": {
+        "lodestone": 92.867,
+        "hnswlib": 96.47
+      },
+      "index_bytes": {
+        "lodestone": 586129208,
+        "hnswlib": 593133024
+      },
+      "min_ratio": 0.9411812742761271,
+      "median_ratio": 1.0235134153632952,
+      "max_ratio": 1.045645337775147,
+      "min_ratio_at_recall": 0.96,
+      "passes": true
+    },
+    {
+      "dataset": "sift-128-euclidean",
+      "M": 16,
+      "levels_compared": 20,
+      "ratios": [
+        {
+          "recall": 0.8,
+          "ratio": 1.0835258060006527,
+          "lodestone_qps": 16281.485343643535,
+          "hnswlib_qps": 15026.3936986783
+        },
+        {
+          "recall": 0.81,
+          "ratio": 1.0842608742355302,
+          "lodestone_qps": 15689.205374383322,
+          "hnswlib_qps": 14469.954369095136
+        },
+        {
+          "recall": 0.82,
+          "ratio": 1.0879288485595067,
+          "lodestone_qps": 15117.355469233677,
+          "hnswlib_qps": 13895.536908732685
+        },
+        {
+          "recall": 0.83,
+          "ratio": 1.0916092313692625,
+          "lodestone_qps": 14566.348704715818,
+          "hnswlib_qps": 13343.922244450503
+        },
+        {
+          "recall": 0.84,
+          "ratio": 1.0953020646417893,
+          "lodestone_qps": 14035.425377090232,
+          "hnswlib_qps": 12814.205167850587
+        },
+        {
+          "recall": 0.85,
+          "ratio": 1.0990073904960833,
+          "lodestone_qps": 13523.853472771309,
+          "hnswlib_qps": 12305.516404823036
+        },
+        {
+          "recall": 0.86,
+          "ratio": 1.1027252511936185,
+          "lodestone_qps": 13030.927659059324,
+          "hnswlib_qps": 11817.02118905349
+        },
+        {
+          "recall": 0.87,
+          "ratio": 1.1020353235847697,
+          "lodestone_qps": 12452.009791435183,
+          "hnswlib_qps": 11299.102238329804
+        },
+        {
+          "recall": 0.88,
+          "ratio": 1.092362113224505,
+          "lodestone_qps": 11695.109911967163,
+          "hnswlib_qps": 10706.25735768589
+        },
+        {
+          "recall": 0.89,
+          "ratio": 1.082773810304749,
+          "lodestone_qps": 10984.218463036419,
+          "hnswlib_qps": 10144.51805030719
+        },
+        {
+          "recall": 0.9,
+          "ratio": 1.0732696695430977,
+          "lodestone_qps": 10316.538805697792,
+          "hnswlib_qps": 9612.25225910805
+        },
+        {
+          "recall": 0.91,
+          "ratio": 1.0678293948307533,
+          "lodestone_qps": 9594.95251398845,
+          "hnswlib_qps": 8985.473297922475
+        },
+        {
+          "recall": 0.92,
+          "ratio": 1.0691992832582564,
+          "lodestone_qps": 8879.496011986266,
+          "hnswlib_qps": 8304.809169836954
+        },
+        {
+          "recall": 0.93,
+          "ratio": 1.0705709290772634,
+          "lodestone_qps": 8217.388185291327,
+          "hnswlib_qps": 7675.706449804295
+        },
+        {
+          "recall": 0.94,
+          "ratio": 1.0719443345422786,
+          "lodestone_qps": 7604.651040623716,
+          "hnswlib_qps": 7094.259277811203
+        },
+        {
+          "recall": 0.95,
+          "ratio": 1.0645949168662099,
+          "lodestone_qps": 6883.848307001139,
+          "hnswlib_qps": 6466.166800105291
+        },
+        {
+          "recall": 0.96,
+          "ratio": 1.056106688832018,
+          "lodestone_qps": 6156.064447901173,
+          "hnswlib_qps": 5829.017572750496
+        },
+        {
+          "recall": 0.97,
+          "ratio": 1.0433787425316374,
+          "lodestone_qps": 5254.390684093712,
+          "hnswlib_qps": 5035.938025097715
+        },
+        {
+          "recall": 0.98,
+          "ratio": 1.0406702798375669,
+          "lodestone_qps": 4366.670454976448,
+          "hnswlib_qps": 4196.017258855533
+        },
+        {
+          "recall": 0.99,
+          "ratio": 1.0346373152173236,
+          "lodestone_qps": 3286.461762507144,
+          "hnswlib_qps": 3176.4384622227053
+        }
+      ],
+      "build_seconds": {
+        "lodestone": 148.864,
+        "hnswlib": 158.532
+      },
+      "index_bytes": {
+        "lodestone": 649515200,
+        "hnswlib": 656518464
+      },
+      "min_ratio": 1.0346373152173236,
+      "median_ratio": 1.0780217399239234,
+      "max_ratio": 1.1027252511936185,
+      "min_ratio_at_recall": 0.99,
+      "passes": true
+    },
+    {
+      "dataset": "sift-128-euclidean",
+      "M": 32,
+      "levels_compared": 20,
+      "ratios": [
+        {
+          "recall": 0.8,
+          "ratio": 1.0409288547923101,
+          "lodestone_qps": 14124.887277835229,
+          "hnswlib_qps": 13569.503057587424
+        },
+        {
+          "recall": 0.81,
+          "ratio": 1.0257041620082614,
+          "lodestone_qps": 13462.301843366364,
+          "hnswlib_qps": 13124.936353000712
+        },
+        {
+          "recall": 0.82,
+          "ratio": 1.0107021465659942,
+          "lodestone_qps": 12830.79768050943,
+          "hnswlib_qps": 12694.934629459241
+        },
+        {
+          "recall": 0.83,
+          "ratio": 0.995919551572299,
+          "lodestone_qps": 12228.91679548014,
+          "hnswlib_qps": 12279.02070621452
+        },
+        {
+          "recall": 0.84,
+          "ratio": 0.9813531677694972,
+          "lodestone_qps": 11655.269587637882,
+          "hnswlib_qps": 11876.73303600677
+        },
+        {
+          "recall": 0.85,
+          "ratio": 0.966999832838719,
+          "lodestone_qps": 11108.531641226416,
+          "hnswlib_qps": 11487.625192877516
+        },
+        {
+          "recall": 0.86,
+          "ratio": 0.955582238646315,
+          "lodestone_qps": 10614.638723680277,
+          "hnswlib_qps": 11108.032667828835
+        },
+        {
+          "recall": 0.87,
+          "ratio": 0.9777081365932639,
+          "lodestone_qps": 10344.952168478572,
+          "hnswlib_qps": 10580.818325318052
+        },
+        {
+          "recall": 0.88,
+          "ratio": 1.0003463456110535,
+          "lodestone_qps": 10082.11755048827,
+          "hnswlib_qps": 10078.626862309064
+        },
+        {
+          "recall": 0.89,
+          "ratio": 1.023508727936142,
+          "lodestone_qps": 9825.960782263634,
+          "hnswlib_qps": 9600.270631865767
+        },
+        {
+          "recall": 0.9,
+          "ratio": 1.0472074204675217,
+          "lodestone_qps": 9576.3121994057,
+          "hnswlib_qps": 9144.618355674364
+        },
+        {
+          "recall": 0.91,
+          "ratio": 1.0714548411263378,
+          "lodestone_qps": 9333.006448185699,
+          "hnswlib_qps": 8710.59244865106
+        },
+        {
+          "recall": 0.92,
+          "ratio": 1.0694706237089988,
+          "lodestone_qps": 8777.082262250306,
+          "hnswlib_qps": 8206.940955339915
+        },
+        {
+          "recall": 0.93,
+          "ratio": 1.0558342956083626,
+          "lodestone_qps": 8117.468718698906,
+          "hnswlib_qps": 7688.203302793542
+        },
+        {
+          "recall": 0.94,
+          "ratio": 1.0423718380563378,
+          "lodestone_qps": 7507.426321211369,
+          "hnswlib_qps": 7202.2535981115125
+        },
+        {
+          "recall": 0.95,
+          "ratio": 1.0383809110286277,
+          "lodestone_qps": 6755.831027375647,
+          "hnswlib_qps": 6506.120206585146
+        },
+        {
+          "recall": 0.96,
+          "ratio": 1.044850836884636,
+          "lodestone_qps": 6041.839251904696,
+          "hnswlib_qps": 5782.489747454531
+        },
+        {
+          "recall": 0.97,
+          "ratio": 1.0508920077459893,
+          "lodestone_qps": 5392.609882532729,
+          "hnswlib_qps": 5131.459600781524
+        },
+        {
+          "recall": 0.98,
+          "ratio": 1.0330674872265377,
+          "lodestone_qps": 4407.308507876209,
+          "hnswlib_qps": 4266.234841741511
+        },
+        {
+          "recall": 0.99,
+          "ratio": 1.0267441542768783,
+          "lodestone_qps": 3225.30734773294,
+          "hnswlib_qps": 3141.2960417626914
+        }
+      ],
+      "build_seconds": {
+        "lodestone": 194.047,
+        "hnswlib": 226.908
+      },
+      "index_bytes": {
+        "lodestone": 777244988,
+        "hnswlib": 784239444
+      },
+      "min_ratio": 0.955582238646315,
+      "median_ratio": 1.029905820751708,
+      "max_ratio": 1.0714548411263378,
+      "min_ratio_at_recall": 0.86,
+      "passes": true
+    },
+    {
+      "dataset": "sift-128-euclidean",
+      "M": 48,
+      "levels_compared": 20,
+      "ratios": [
+        {
+          "recall": 0.8,
+          "ratio": 1.0795860855422972,
+          "lodestone_qps": 13811.402347093983,
+          "hnswlib_qps": 12793.238568053835
+        },
+        {
+          "recall": 0.81,
+          "ratio": 1.0735135294065719,
+          "lodestone_qps": 13296.763019289954,
+          "hnswlib_qps": 12386.209074272478
+        },
+        {
+          "recall": 0.82,
+          "ratio": 1.0674751307488999,
+          "lodestone_qps": 12801.300139399531,
+          "hnswlib_qps": 11992.129624995223
+        },
+        {
+          "recall": 0.83,
+          "ratio": 1.0614706974371206,
+          "lodestone_qps": 12324.299156212304,
+          "hnswlib_qps": 11610.58820179289
+        },
+        {
+          "recall": 0.84,
+          "ratio": 1.0555000384198023,
+          "lodestone_qps": 11865.072144065824,
+          "hnswlib_qps": 11241.1858950087
+        },
+        {
+          "recall": 0.85,
+          "ratio": 1.0495629637201551,
+          "lodestone_qps": 11422.956810726546,
+          "hnswlib_qps": 10883.536486689758
+        },
+        {
+          "recall": 0.86,
+          "ratio": 1.0436592844299875,
+          "lodestone_qps": 10997.315542239157,
+          "hnswlib_qps": 10537.26604678799
+        },
+        {
+          "recall": 0.87,
+          "ratio": 1.0390283586661875,
+          "lodestone_qps": 10576.520435219283,
+          "hnswlib_qps": 10179.241352754301
+        },
+        {
+          "recall": 0.88,
+          "ratio": 1.0380277950624204,
+          "lodestone_qps": 10020.669392801536,
+          "hnswlib_qps": 9653.56557932917
+        },
+        {
+          "recall": 0.89,
+          "ratio": 1.0370281949814644,
+          "lodestone_qps": 9494.03120760362,
+          "hnswlib_qps": 9155.036722770412
+        },
+        {
+          "recall": 0.9,
+          "ratio": 1.0360295574954685,
+          "lodestone_qps": 8995.070592360062,
+          "hnswlib_qps": 8682.252863620066
+        },
+        {
+          "recall": 0.91,
+          "ratio": 1.0350318816774673,
+          "lodestone_qps": 8522.332947119454,
+          "hnswlib_qps": 8233.884480261017
+        },
+        {
+          "recall": 0.92,
+          "ratio": 1.0340351666014007,
+          "lodestone_qps": 8074.4401187074745,
+          "hnswlib_qps": 7808.670710151974
+        },
+        {
+          "recall": 0.93,
+          "ratio": 1.0316637366653814,
+          "lodestone_qps": 7433.547572312944,
+          "hnswlib_qps": 7205.397755222256
+        },
+        {
+          "recall": 0.94,
+          "ratio": 1.0291123742507575,
+          "lodestone_qps": 6821.9672637850435,
+          "hnswlib_qps": 6628.981862891075
+        },
+        {
+          "recall": 0.95,
+          "ratio": 1.016945595105898,
+          "lodestone_qps": 6176.554567798553,
+          "hnswlib_qps": 6073.633238123586
+        },
+        {
+          "recall": 0.96,
+          "ratio": 0.979887200432703,
+          "lodestone_qps": 5317.882991651527,
+          "hnswlib_qps": 5427.035876479693
+        },
+        {
+          "recall": 0.97,
+          "ratio": 0.9441792463557045,
+          "lodestone_qps": 4578.5849056258085,
+          "hnswlib_qps": 4849.275096119725
+        },
+        {
+          "recall": 0.98,
+          "ratio": 0.9642148305242781,
+          "lodestone_qps": 3940.479045551343,
+          "hnswlib_qps": 4086.7231251864932
+        },
+        {
+          "recall": 0.99,
+          "ratio": 1.0135788417346736,
+          "lodestone_qps": 3021.778077924593,
+          "hnswlib_qps": 2981.295537654494
+        }
+      ],
+      "build_seconds": {
+        "lodestone": 231.419,
+        "hnswlib": 234.966
+      },
+      "index_bytes": {
+        "lodestone": 905165196,
+        "hnswlib": 912174408
+      },
+      "min_ratio": 0.9441792463557045,
+      "median_ratio": 1.0365288762384663,
+      "max_ratio": 1.0795860855422972,
+      "min_ratio_at_recall": 0.97,
+      "passes": true
+    }
+  ]
+}
