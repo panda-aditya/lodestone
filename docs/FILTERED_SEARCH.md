@@ -191,9 +191,12 @@ Cluster sizes vary, so the selectivity of each `label-pos` and `label-neg` query
 
 - **Ground truth.** Exact filtered top-10 from Lodestone's exact scan over the passing ids, scored with tie-aware recall (D-035). A query with c < 10 passing vectors is scored against its c true neighbours.
 - **Speed.** Single-threaded QPS on a pinned core, with a warm-up followed by the median of 5 passes. The methods are interleaved and the outside load is logged and checked (D-043).
+- **What is timed.** Each query's allow set is built once, before timing, and every method searches with the same set. hnswlib's callback reads it too. QPS therefore measures search alone. The time to build the allow sets is measured separately for each level and reported as `allow_us`, the mean microseconds per query. The README's headline also gives Lodestone's end-to-end QPS with that time added back.
+- **Time cap.** A method stops climbing the ef grid once one pass over the queries takes longer than 60 s. Its curve is reported up to that point, and the cap is named wherever a curve ends because of it.
+- **Exact scan.** The exact scan does not depend on ef, so it is timed once per level.
 - **Curves.** Each method's (recall, QPS) points are reduced to a Pareto front for every dataset, workload and level.
 - **Reported per level:**
-  - QPS at recall 0.90, 0.95 and 0.99, interpolated as in D-041, or "not reached";
+  - QPS at recall 0.90, 0.95 and 0.99, interpolated as in D-041, or "not reached". When even a method's lowest point is above the target, its QPS at the target is that point's QPS. That is a lower bound: the method is at least that fast there;
   - the best recall reached on the ef grid;
   - index size and memory.
 
@@ -208,7 +211,14 @@ All graphs use M = 32 and efConstruction = 200, built with 8 threads; the reason
 - **ACORN reference (D-045):** ACORN-γ at the paper's SIFT setting (γ = 12, M_β = 64, M = 32), and ACORN-1 (γ = 1). Their search parameter is swept over the same ef grid.
 - **FAISS HNSW with an `IDSelector`:** the FAISS HNSW curve that D-040 moved to this phase. It comes from the FAISS copy inside the ACORN repository (D-045). That copy is older than the current FAISS release, and the report labels it with its version.
 
-**Calibrating T.** On calibration queries, for each dataset, T is the passing count at which the exact scan's QPS equals the traversal's QPS at recall 0.95. It is fitted across levels, recorded in the registry and then frozen.
+**Calibrating T.** T is chosen per dataset from calibration queries only, as follows.
+
+- **Inputs.** For every workload and level, the exact scan's QPS and the expansion-2 traversal's QPS at recall 0.95, together with the mean passing count.
+- **Candidates.** 0, the geometric midpoints between neighbouring passing counts, and the largest count.
+- **Rule.** Each candidate T sends a cell to the exact scan if its passing count is at most T, and to the traversal otherwise. A candidate that would send any cell to a traversal that never reaches 0.95 is ruled out. Of the remaining candidates, the one with the largest summed log QPS over all cells wins; ties go to the smaller T.
+- **After.** T is recorded in the registry and then frozen.
+
+This is `python -m lodestone.filter_eval calibrate`.
 
 ### 5.7 Success criteria
 
