@@ -339,3 +339,15 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
   1. **Sample.** Each cell (dataset, workload, level; for YFCC, each selectivity bucket) uses at most 1,000 queries of its split. When a cell has more, the 1,000 are the lines with the smallest values of a fixed hash of the line number, so every method and every run sees the same queries. The calibration cells of SIFT and GloVe already have 1,000 and are unchanged.
   2. **One pass.** When a point's warm-up pass already takes longer than the 60 s cap, that pass is the point's measurement: it is reported with `passes: 1` and the method climbs no further. Every other point keeps the median of 5 timed passes.
 - **Reason:** 1,000 queries give recall@10 to within about ±0.3 percentage points (one standard error), which is enough for a 0.95 bar. A point that already takes over a minute per pass is far from every other method's speed, so repeating it to tighten its median does not change any comparison. The sample is chosen by a rule fixed before any result exists, so it cannot be picked to favour a method.
+
+### D-049: ACORN-γ is reported as built, below its design selectivity too
+- **Date:** 2026-12-16
+- **Question:** ACORN-γ with γ = 12 is designed for predicates that pass at least 1/γ ≈ 8% of vectors; the paper pre-filters below that. On the 100k smoke set at selectivity 0.001 it reached recall 0.08 at every ef. Should the benchmark add the paper's pre-filter fallback to ACORN?
+- **Answer:** No. ACORN-γ and ACORN-1 are measured as the authors' code runs them, with the settings fixed in section 5.6. The report states where each level sits relative to 1/γ, and says that below it the paper's system would pre-filter, which is the exact scan whose curve the report already shows.
+- **Reason:** Adding the fallback would mean writing part of ACORN's system ourselves and choosing its threshold, which the paper leaves to the user. Reporting the raw curve next to the exact scan shows the same thing without putting code of ours under ACORN's name.
+
+### D-050: FAISS HNSW from the ACORN fork is dropped
+- **Date:** 2026-12-16
+- **Question:** D-045 took the FAISS HNSW curve from the FAISS copy inside the ACORN fork. Is that copy a fair stand-in for FAISS?
+- **Answer:** No, and the curve is dropped. Built outside the benchmark on the 100k SIFT smoke set (M 32, efConstruction 200), with no filter, the fork's `IndexHNSWFlat` reached recall@10 of 0.45, 0.72 and 0.91 at ef 16, 64 and 256, with 1 or 8 build threads alike. On the same data hnswlib reached 0.95 at ef 16, and Lodestone 0.92. The fork changes FAISS's HNSW code (for example, it limits how many neighbours greedy search visits during construction), so its HNSW is not FAISS as released. hnswlib remains the stock-HNSW baseline (D-040). A curve from a released FAISS would need a separate build, which is left out of Phase 3.
+- **Reason:** A baseline that is much weaker than the library it is named after would flatter Lodestone. Reporting the check and dropping the curve is more honest than showing it.

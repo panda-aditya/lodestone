@@ -210,7 +210,9 @@ All graphs use M = 32 and efConstruction = 200, built with 8 threads; the reason
 - **Post-filter with over-fetch:** Lodestone's unfiltered search for k' = ⌈2k/s⌉ neighbours, capped at the ef grid, then filtered. This baseline stands for the classic approach.
 - **hnswlib v0.8.0 with its filter callback,** over the same allow set. This is "stock HNSW". It is compiled into the same program as in D-040.
 - **ACORN reference (D-045):** ACORN-γ at the paper's SIFT setting (γ = 12, M_β = 64, M = 32), and ACORN-1 (γ = 1). Their search parameter is swept over the same ef grid.
-- **FAISS HNSW with an `IDSelector`:** the FAISS HNSW curve that D-040 moved to this phase. It comes from the FAISS copy inside the ACORN repository (D-045). That copy is older than the current FAISS release, and the report labels it with its version.
+- **FAISS HNSW with an `IDSelector`:** dropped (D-050). The FAISS copy inside the ACORN repository builds a much weaker HNSW graph than FAISS as released, so it is not a fair stand-in.
+- **ACORN below 1/γ (D-049):** ACORN-γ and ACORN-1 are reported as the authors' code runs them. Below a selectivity of 1/γ the paper's system would pre-filter instead, which is the exact scan the report already shows.
+- **Build of the fork:** commit `c259f11` of `stanford-futuredata/ACORN`, built with `FAISS_OPT_LEVEL=avx2` against Ubuntu's OpenBLAS. The fork reads ef from the index, not from search parameters, so the benchmark sets it there.
 
 **Calibrating T.** T is chosen per dataset from calibration queries only, as follows.
 

@@ -140,7 +140,9 @@ if(LODESTONE_BUILD_BENCH)
     set(LODESTONE_ACORN_DIR "" CACHE PATH "Checkout of stanford-futuredata/ACORN, built in its build/ directory")
     if(LODESTONE_ACORN_DIR)
         find_package(OpenMP REQUIRED)
-        find_library(LODESTONE_FAISS_LIB faiss PATHS "${LODESTONE_ACORN_DIR}/build/faiss" NO_DEFAULT_PATH REQUIRED)
+        # The fork built with FAISS_OPT_LEVEL=avx2, its fastest level, as
+        # docs/FILTERED_SEARCH.md describes.
+        find_library(LODESTONE_FAISS_LIB faiss_avx2 PATHS "${LODESTONE_ACORN_DIR}/build/faiss" NO_DEFAULT_PATH REQUIRED)
         target_sources(lodestone_bench_filter PRIVATE bench/faiss_adapter.cpp)
         target_compile_definitions(lodestone_bench_filter PRIVATE LODESTONE_WITH_FAISS)
         target_include_directories(lodestone_bench_filter SYSTEM PRIVATE "${LODESTONE_ACORN_DIR}")

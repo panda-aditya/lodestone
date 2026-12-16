@@ -15,7 +15,7 @@
 //         exact       Lodestone's exact scan only (once per level; ef unused)
 //         postfilter  Lodestone's unfiltered search for k' = ceil(2k / s) ids, then filtered
 //         hnswlib     hnswlib v0.8.0 with its filter callback over the same allow set
-//         acorn-gamma, acorn-1, faiss-hnsw
+//         acorn-gamma, acorn-1
 //                     the ACORN authors' FAISS fork (D-045), when built with
 //                     LODESTONE_ACORN_DIR; their filter map is filled outside the timing
 //       Timed passes rotate the method order (D-043). Allow sets are built
@@ -362,7 +362,7 @@ int run_search(const Args& a) {
 #if defined(LODESTONE_WITH_FAISS)
     std::map<std::string, lodestone::bench::FaissIndex> faiss;
     for (const auto& mth : a.methods) {
-        if (mth != "acorn-gamma" && mth != "acorn-1" && mth != "faiss-hnsw") continue;
+        if (mth != "acorn-gamma" && mth != "acorn-1") continue;
         const auto kind = lodestone::bench::FaissIndex::kind_of(mth);
         const fs::path p = a.data / "filters" /
                            ("index-" + lodestone::bench::FaissIndex::tag(kind) + "-seed" + std::to_string(a.seed) + ".faiss");
@@ -378,7 +378,7 @@ int run_search(const Args& a) {
     }
 #else
     for (const auto& mth : a.methods) {
-        if (mth == "acorn-gamma" || mth == "acorn-1" || mth == "faiss-hnsw") {
+        if (mth == "acorn-gamma" || mth == "acorn-1") {
             throw std::invalid_argument(mth + " needs a build configured with LODESTONE_ACORN_DIR");
         }
     }
