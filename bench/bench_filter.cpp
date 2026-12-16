@@ -15,6 +15,9 @@
 //         exact       Lodestone's exact scan only (once per level; ef unused)
 //         postfilter  Lodestone's unfiltered search for k' = ceil(2k / s) ids, then filtered
 //         hnswlib     hnswlib v0.8.0 with its filter callback over the same allow set
+//         acorn-gamma, acorn-1, faiss-hnsw
+//                     the ACORN authors' FAISS fork (D-045), when built with
+//                     LODESTONE_ACORN_DIR; their filter map is filled outside the timing
 //       Timed passes rotate the method order (D-043). Allow sets are built
 //       before timing and shared by every method; the time to build them is
 //       reported separately per level, as allow_us.
@@ -43,6 +46,9 @@
 #endif
 
 #include "hnswlib_adapter.hpp"
+#if defined(LODESTONE_WITH_FAISS)
+#include "faiss_adapter.hpp"
+#endif
 #include "lodestone/bin_io.hpp"
 #include "lodestone/build_info.hpp"
 #include "lodestone/distance.hpp"
@@ -94,6 +100,7 @@ struct Args {
     int repeats = 5;
     int search_cpu = -1;
     double max_pass_seconds = 60.0;  // a method stops climbing ef once a pass takes longer
+    std::size_t max_queries = 0;     // per level; 0 keeps every line of the split (D-048)
 };
 
 Args parse(int argc, char** argv) {
@@ -130,6 +137,7 @@ Args parse(int argc, char** argv) {
         else if (flag == "--repeats") a.repeats = std::stoi(value);
         else if (flag == "--search-cpu") a.search_cpu = std::stoi(value);
         else if (flag == "--max-pass-seconds") a.max_pass_seconds = std::stod(value);
+        else if (flag == "--max-queries") a.max_queries = std::stoul(value);
         else throw std::invalid_argument("unknown flag " + flag);
     }
     if (a.data.empty() || a.workload.empty()) throw std::invalid_argument("--data and --workload are required");
@@ -350,6 +358,32 @@ int run_search(const Args& a) {
         }
     }
 
+    // The ACORN fork's indexes (D-045), cached like the others.
+#if defined(LODESTONE_WITH_FAISS)
+    std::map<std::string, lodestone::bench::FaissIndex> faiss;
+    for (const auto& mth : a.methods) {
+        if (mth != "acorn-gamma" && mth != "acorn-1" && mth != "faiss-hnsw") continue;
+        const auto kind = lodestone::bench::FaissIndex::kind_of(mth);
+        const fs::path p = a.data / "filters" /
+                           ("index-" + lodestone::bench::FaissIndex::tag(kind) + "-seed" + std::to_string(a.seed) + ".faiss");
+        auto [it, inserted] = faiss.emplace(mth, lodestone::bench::FaissIndex(kind, dim, n));
+        if (fs::exists(p)) {
+            it->second.load(p);
+        } else {
+            const auto t0 = Clock::now();
+            it->second.add_all(base.data.data(), n, a.build_threads);
+            std::fprintf(stderr, "%s build %.1f s\n", mth.c_str(), seconds_since(t0));
+            it->second.save(p);
+        }
+    }
+#else
+    for (const auto& mth : a.methods) {
+        if (mth == "acorn-gamma" || mth == "acorn-1" || mth == "faiss-hnsw") {
+            throw std::invalid_argument(mth + " needs a build configured with LODESTONE_ACORN_DIR");
+        }
+    }
+#endif
+
     // Lines of the chosen split, grouped by level.
     std::map<double, std::vector<std::size_t>> by_level;
     for (std::size_t i = 0; i < all_lines.size(); ++i) {
@@ -362,6 +396,24 @@ int run_search(const Args& a) {
             continue;
         }
         by_level[lv].push_back(i);
+    }
+    // D-048: at most max_queries lines per level, chosen by a fixed hash of
+    // the line number so every method and every run sees the same sample.
+    if (a.max_queries > 0) {
+        const auto hash = [](std::uint64_t x) {  // SplitMix64's finaliser
+            x += 0x9E3779B97F4A7C15ULL;
+            x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ULL;
+            x = (x ^ (x >> 27)) * 0x94D049BB133111EBULL;
+            return x ^ (x >> 31);
+        };
+        for (auto& [lv, rows] : by_level) {
+            if (rows.size() <= a.max_queries) continue;
+            std::sort(rows.begin(), rows.end(), [&](std::size_t x, std::size_t y) {
+                return std::pair{hash(x), x} < std::pair{hash(y), y};
+            });
+            rows.resize(a.max_queries);
+            std::sort(rows.begin(), rows.end());
+        }
     }
 
     pin_to_cpu(a.search_cpu);
@@ -399,6 +451,25 @@ int run_search(const Args& a) {
             exact_share = 0;
             // hnswlib keeps ef on the index rather than taking it per query.
             if (method == "hnswlib") theirs->set_ef(std::max(ef, a.k));
+#if defined(LODESTONE_WITH_FAISS)
+            if (const auto f = faiss.find(method); f != faiss.end()) {
+                // ACORN reads its filter as a byte per base vector. Filling that
+                // map is setup, like building the allow set, so each query's
+                // search is timed on its own and the map is filled outside it.
+                f->second.set_ef(std::max(ef, a.k));
+                double searching = 0;
+                for (std::size_t j = 0; j < nq; ++j) {
+                    const Line& l = all_lines[rows[j]];
+                    f->second.prepare(*allow[j]);
+                    const auto t = Clock::now();
+                    got[j] = static_cast<std::uint32_t>(
+                        f->second.search(queries.row(l.q).data(), a.k, *allow[j], ids.data() + j * a.k));
+                    searching += seconds_since(t);
+                }
+                checksum += ids[0] + got[nq - 1];
+                return searching;
+            }
+#endif
             const auto start = Clock::now();
             for (std::size_t j = 0; j < nq; ++j) {
                 const Line& l = all_lines[rows[j]];
@@ -479,22 +550,27 @@ int run_search(const Args& a) {
                 "\"level\":%g,\"method\":\"%s\",\"ef\":%zu,\"k\":%zu,\"queries\":%zu,\"passing_mean\":%.1f,"
                 "\"allow_us\":%.2f,\"recall\":%.6f,\"qps_median\":%.1f,\"qps_min\":%.1f,\"qps_max\":%.1f,"
                 "\"distances_mean\":%.1f,\"exact_share\":%.4f,\"threshold\":%zu,\"expansion\":%d,\"M\":%u,"
-                "\"ef_construction\":%u,\"repeats\":%d,\"search_cpu\":%d,\"utc_start\":\"%s\",\"utc_end\":\"%s\"}\n",
+                "\"ef_construction\":%u,\"repeats\":%d,\"passes\":%zu,\"search_cpu\":%d,\"utc_start\":\"%s\",\"utc_end\":\"%s\"}\n",
                 a.data.filename().string().c_str(), a.workload.c_str(), a.values.c_str(), a.split.c_str(), level,
                 method.c_str(), ef, a.k, nq, passing_sum / static_cast<double>(nq),
                 1e6 * allow_seconds / static_cast<double>(nq), rec, median(qps),
                 *std::min_element(qps.begin(), qps.end()), *std::max_element(qps.begin(), qps.end()),
                 distances / static_cast<double>(nq), exact_share / static_cast<double>(nq),
-                method == "planner" ? a.threshold : 0, a.expansion, a.m, a.ef_construction, a.repeats, a.search_cpu,
+                method == "planner" ? a.threshold : 0, a.expansion, a.m, a.ef_construction, a.repeats, qps.size(),
+                a.search_cpu,
                 t0.c_str(), t1.c_str());
             std::fflush(stdout);
         };
 
         for (const auto& mth : once) {
             const std::string t0 = utc_now();
-            pass(mth, a.k);
+            const double warm = pass(mth, a.k);
             std::vector<double> qps;
-            for (int r = 0; r < a.repeats; ++r) qps.push_back(static_cast<double>(nq) / pass(mth, a.k));
+            if (warm > a.max_pass_seconds) {
+                qps.push_back(static_cast<double>(nq) / warm);  // D-048: the warm-up is the measurement
+            } else {
+                for (int r = 0; r < a.repeats; ++r) qps.push_back(static_cast<double>(nq) / pass(mth, a.k));
+            }
             report(mth, 0, qps, recall(), t0, utc_now());
         }
         for (const std::size_t ef : a.efs) {
@@ -513,12 +589,18 @@ int run_search(const Args& a) {
                 rec[mth] = recall();
                 dist[mth] = distances;
                 share[mth] = exact_share;
-                if (s > a.max_pass_seconds) capped.insert(mth);
+                if (s > a.max_pass_seconds) {
+                    // D-048: the warm-up pass is this point's only measurement,
+                    // and the method climbs no further.
+                    capped.insert(mth);
+                    qps[mth].push_back(static_cast<double>(nq) / s);
+                }
             }
             for (int r = 0; r < a.repeats; ++r) {
                 // Rotate the order each repeat so drift falls on every method alike.
                 for (std::size_t x = 0; x < active.size(); ++x) {
                     const auto& mth = active[(x + static_cast<std::size_t>(r)) % active.size()];
+                    if (capped.count(mth) != 0) continue;
                     qps[mth].push_back(static_cast<double>(nq) / pass(mth, ef));
                 }
             }

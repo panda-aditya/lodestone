@@ -60,6 +60,8 @@ public:
 
     [[nodiscard]] std::size_t size() const noexcept { return n_; }
     [[nodiscard]] std::size_t count() const noexcept { return count_; }
+    // The bits: id i is bit i % 64 of word i / 64.
+    [[nodiscard]] const std::vector<std::uint64_t>& words() const noexcept { return words_; }
     // The first allowed id at or after `from`, wrapping around to 0; size() if
     // the set is empty.
     [[nodiscard]] std::size_t next_from(std::size_t from) const noexcept;

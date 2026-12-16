@@ -106,7 +106,7 @@ measure() {  # measure DATASET WORKLOAD OUTFILE [LEVEL]
         ${level:+--levels "$level"} --methods "$METHODS" --ef "$EFS" \
         --threshold "$(threshold_of "$name")" --expansion 2 \
         --m "$M" --ef-construction "$EF_CONSTRUCTION" --seed 0 --build-threads 8 \
-        --repeats "$REPEATS" --search-cpu "$SEARCH_CPU" --max-pass-seconds 60 >> "$out"
+        --repeats "$REPEATS" --search-cpu "$SEARCH_CPU" --max-pass-seconds 60 --max-queries 1000 >> "$out"
 }
 
 for name in sift-128-euclidean glove-100-angular yfcc-1m; do

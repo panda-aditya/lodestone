@@ -186,13 +186,14 @@ Cluster sizes vary, so the selectivity of each `label-pos` and `label-neg` query
 - **SIFT and GloVe.** The first 1,000 of the 10,000 test queries form the *calibration* set; the other 9,000 form the *test* set. Each query gets one predicate per workload and level, drawn with a seed.
 - **YFCC.** The calibration set is 5,000 public queries chosen with a seed; the rest are the test set.
 - **Rule.** Tuning, including the choice of T, the expansion depth and any optimisation decision, uses calibration queries only. Test queries are run once per final configuration.
+- **Sample (D-048).** Each cell uses at most 1,000 queries of its split: the lines with the smallest values of a fixed hash of the line number. For YFCC a cell is a selectivity bucket.
 
 ### 5.5 Ground truth and metrics
 
 - **Ground truth.** Exact filtered top-10 from Lodestone's exact scan over the passing ids, scored with tie-aware recall (D-035). A query with c < 10 passing vectors is scored against its c true neighbours.
 - **Speed.** Single-threaded QPS on a pinned core, with a warm-up followed by the median of 5 passes. The methods are interleaved and the outside load is logged and checked (D-043).
 - **What is timed.** Each query's allow set is built once, before timing, and every method searches with the same set. hnswlib's callback reads it too. QPS therefore measures search alone. The time to build the allow sets is measured separately for each level and reported as `allow_us`, the mean microseconds per query. The README's headline also gives Lodestone's end-to-end QPS with that time added back.
-- **Time cap.** A method stops climbing the ef grid once one pass over the queries takes longer than 60 s. Its curve is reported up to that point, and the cap is named wherever a curve ends because of it.
+- **Time cap.** A method stops climbing the ef grid once one pass over the queries takes longer than 60 s. Its curve is reported up to that point, and the cap is named wherever a curve ends because of it. When the warm-up pass itself is over the cap, that pass is the point's only measurement and is reported with `passes: 1` (D-048).
 - **Exact scan.** The exact scan does not depend on ef, so it is timed once per level.
 - **Curves.** Each method's (recall, QPS) points are reduced to a Pareto front for every dataset, workload and level.
 - **Reported per level:**

@@ -331,3 +331,11 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
   - A separate file keeps the graph's bytes, and its pinned hash, independent of the attributes, and lets attributes change without rebuilding the graph.
   - `.spmat` is the format YFCC's metadata ships in.
   - `int64` holds dates and ranks exactly, where floats wouldn't.
+
+### D-048: A sample of queries per cell, and one pass for very slow points
+- **Date:** 2026-12-16
+- **Question:** The test split has 9,000 queries per SIFT and GloVe cell and about 94,000 YFCC queries. hnswlib's filter callback and post-filtering run at tens of queries per second at the lowest selectivities. At those rates the test sweep, with a warm-up and five timed passes per point, would take days. How is it bounded?
+- **Answer:** Two changes to `docs/FILTERED_SEARCH.md` section 5, made after the YFCC subset was built and before any calibration or test measurement:
+  1. **Sample.** Each cell (dataset, workload, level; for YFCC, each selectivity bucket) uses at most 1,000 queries of its split. When a cell has more, the 1,000 are the lines with the smallest values of a fixed hash of the line number, so every method and every run sees the same queries. The calibration cells of SIFT and GloVe already have 1,000 and are unchanged.
+  2. **One pass.** When a point's warm-up pass already takes longer than the 60 s cap, that pass is the point's measurement: it is reported with `passes: 1` and the method climbs no further. Every other point keeps the median of 5 timed passes.
+- **Reason:** 1,000 queries give recall@10 to within about ±0.3 percentage points (one standard error), which is enough for a 0.95 bar. A point that already takes over a minute per pass is far from every other method's speed, so repeating it to tighten its median does not change any comparison. The sample is chosen by a rule fixed before any result exists, so it cannot be picked to favour a method.

@@ -133,6 +133,20 @@ if(LODESTONE_BUILD_BENCH)
         set_source_files_properties(bench/hnswlib_adapter.cpp PROPERTIES
             COMPILE_OPTIONS "-march=native;-ffp-contract=fast")
     endif()
+
+    # The ACORN authors' FAISS fork (D-045), built separately from a pinned
+    # commit: see docs/FILTERED_SEARCH.md. Off unless its directory is given,
+    # so CI and the library never depend on FAISS, BLAS or OpenMP.
+    set(LODESTONE_ACORN_DIR "" CACHE PATH "Checkout of stanford-futuredata/ACORN, built in its build/ directory")
+    if(LODESTONE_ACORN_DIR)
+        find_package(OpenMP REQUIRED)
+        find_library(LODESTONE_FAISS_LIB faiss PATHS "${LODESTONE_ACORN_DIR}/build/faiss" NO_DEFAULT_PATH REQUIRED)
+        target_sources(lodestone_bench_filter PRIVATE bench/faiss_adapter.cpp)
+        target_compile_definitions(lodestone_bench_filter PRIVATE LODESTONE_WITH_FAISS)
+        target_include_directories(lodestone_bench_filter SYSTEM PRIVATE "${LODESTONE_ACORN_DIR}")
+        target_link_libraries(lodestone_bench_filter PRIVATE "${LODESTONE_FAISS_LIB}" OpenMP::OpenMP_CXX)
+        set_target_properties(lodestone_bench_filter PROPERTIES BUILD_RPATH "${LODESTONE_ACORN_DIR}/build/faiss")
+    endif()
 endif()
 
 if(LODESTONE_BUILD_TESTS)

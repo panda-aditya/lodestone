@@ -30,6 +30,7 @@ def row(method: str, level: float, ef: int, recall: float, qps: float, **kw: Any
         "distances_mean": 100.0,
         "exact_share": 0.0,
         "threshold": 0,
+        "passes": 5,
         "expansion": 2,
         "M": 32,
         "ef_construction": 200,

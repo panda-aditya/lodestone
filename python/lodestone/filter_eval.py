@@ -124,6 +124,7 @@ METRIC_KEYS = (
     "exact_share",
     "allow_us",
     "passing_mean",
+    "passes",
 )
 
 
