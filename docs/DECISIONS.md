@@ -291,3 +291,43 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
   - Logging the load makes a disturbed setting visible from data that doesn't depend on its result.
   - The rule for which settings to remeasure was fixed before run 3.
   - The 1.0 CPU limit is a judgement. A second heavy job on this laptop measured 3–8 CPUs, but the level with only background apps hasn't been measured yet; run 3's load log will show it, and it is reported. Interleaving, not the limit, is what protects the ratio.
+
+### D-044: Filtered-search method
+- **Date:** 2026-12-16
+- **Question:** Which filtered-search method does Lodestone build (PLAN.md, Phase 3: "chosen after the survey")?
+- **Answer:** A planner that counts the vectors passing the predicate exactly, using a per-query bitset built from inverted label lists and a sorted attribute column. At or below a threshold T it runs an exact scan of the passing vectors; above T it runs an ACORN-1-style traversal of the unchanged HNSW graph. That traversal expands each node to its neighbours' neighbours, and only nodes that pass have their distances computed or enter the queues. T is calibrated on calibration queries only. The design, and the reason the label-only and range-only methods are left out, are in `docs/FILTERED_SEARCH.md`.
+- **Reason:** D-009's predicate mixes labels and a range, with any labels per query. Label-only graphs (Filtered-DiskANN, UNG) and range-only graphs (SeRF, iRangeGraph) each cover only half of that. Leaving the graph unchanged keeps the index format, its pinned hash and unfiltered speed as they are. The README states plainly that the method combines known techniques. The authors' ACORN-γ, with its denser graph, is measured as a baseline (D-045), so whatever it gains over Lodestone shows in the results.
+
+### D-045: Where the ACORN and FAISS-HNSW baselines come from
+- **Date:** 2026-12-16
+- **Question:** D-014 named "FAISS's ACORN index, availability to be confirmed". Is it available?
+- **Answer:** No. The FAISS changelog up to 1.16.1 mentions no ACORN index, and the main repository has no `IndexACORN` file. ACORN's reference implementation is the authors' own FAISS fork, `stanford-futuredata/ACORN` (`faiss::IndexACORNFlat`, C++ only). It is built from source in WSL2 at a pinned commit, with OpenBLAS from Ubuntu's packages, as a separate baseline program outside Lodestone's own build. The FAISS HNSW curve with an `IDSelector`, which D-040 moved to Phase 3, comes from the same build, labelled with its FAISS version.
+- **Reason:** The authors' code is the fairest ACORN baseline. It is what the paper measured, and running it in C++ avoids the interpreter overhead that D-040 ruled out for hnswlib. Taking FAISS HNSW from the same build adds no second FAISS build. The fork's FAISS is older than the current release, and the report says so.
+
+### D-046: Filtered-search evaluation protocol
+- **Date:** 2026-12-16
+- **Question:** How is the filtered-search result measured and judged?
+- **Answer:** As written in `docs/FILTERED_SEARCH.md` section 5, committed before any filtered-search code:
+  - **Workloads.** Seven synthetic workloads on SIFT-1M and GloVe-100: random, positively and negatively correlated labels; the same three for ranges; and a mixed one. Selectivity runs over a nine-level grid from 0.5 to 0.001. YFCC uses a 1M subset with its real tags.
+  - **Queries.** A calibration set of queries is separated from the test set by a fixed rule, and every tuning decision uses calibration queries only.
+  - **Measurement.** As in Phase 2: interleaved single-threaded timing, logged outside load, Pareto fronts, and QPS at recall 0.90, 0.95 and 0.99.
+  - **Criteria.**
+    1. Lodestone's planner reaches recall@10 ≥ 0.95 at every workload and level.
+    2. At every point where hnswlib's filter callback reaches 0.95, Lodestone's QPS at 0.95 is at least hnswlib's.
+    3. ACORN is reported without a pass bar.
+  - **Headline.** Fixed now: SIFT-1M `label-rand` at s = 0.01 and 0.001, and `label-neg` at 0.01.
+- **Reason:** As with D-041, the rule and the headline are fixed before any measurement, so a result can't move them. The criteria compare against stock HNSW, the baseline the brief names. Correlated workloads are included because they are where post-filtering and result-only filtering fail, and leaving them out would flatter every method.
+
+### D-047: Filter API and attribute file formats
+- **Date:** 2026-12-16
+- **Question:** What is the C++ filter API, and in what format are attributes stored on disk?
+- **Answer:**
+  - **Predicate.** D-009's predicate gains an all-of term: any-of labels AND all-of labels AND a closed `int64` range, each part optional. YFCC's queries need it, because every one of a query's tags must be present.
+  - **Objects and API.** Attributes live in a `FilterIndex` saved in its own file, separate from `HnswIndex`. The filtered search is an overload of `HnswIndex::search` that takes a `Filter`, a `FilterIndex` and `FilterSearchParams`.
+  - **File formats.** Labels are stored in big-ann-benchmarks' `.spmat` CSR format. The attribute is stored as `.i64bin`: a uint32 count and a uint32 dimension of 1, then int64 values. Query predicates are stored as JSON lines.
+  - The full API is in `docs/FILTERED_SEARCH.md` section 4.5.
+- **Reason:**
+  - Adding the all-of term costs one intersection, and without it YFCC couldn't be used as published.
+  - A separate file keeps the graph's bytes, and its pinned hash, independent of the attributes, and lets attributes change without rebuilding the graph.
+  - `.spmat` is the format YFCC's metadata ships in.
+  - `int64` holds dates and ranks exactly, where floats wouldn't.
