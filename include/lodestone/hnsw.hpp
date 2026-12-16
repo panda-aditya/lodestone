@@ -29,6 +29,7 @@
 #include "lodestone/bin_io.hpp"
 #include "lodestone/distance.hpp"
 #include "lodestone/exact_search.hpp"
+#include "lodestone/filter.hpp"
 
 namespace lodestone {
 
@@ -41,6 +42,29 @@ struct HnswParams {
     std::uint64_t seed = 0;
 
     friend bool operator==(const HnswParams&, const HnswParams&) = default;
+};
+
+// How a filtered search runs (docs/FILTERED_SEARCH.md section 4).
+struct FilterSearchParams {
+    // The planner: when at most this many vectors pass, scan them exactly
+    // instead of traversing the graph. 0 always traverses (unless nothing
+    // passes); SIZE_MAX always scans.
+    std::size_t exact_threshold = 0;
+    // 1: a visited node's passing neighbours only. 2: while fewer than
+    // max_neighbors passing neighbours are found, also the passing neighbours
+    // of its failing neighbours (ACORN-1's two-hop expansion).
+    int expansion = 2;
+    // Passing neighbours taken per visited node; 0 means the level-0 degree, 2M.
+    std::size_t max_neighbors = 0;
+};
+
+// Counters from one filtered search, for the write-ups.
+struct FilterSearchStats {
+    bool exact = false;             // the planner chose the exact scan
+    std::size_t passing = 0;        // vectors allowed by the filter
+    std::size_t distances = 0;      // distance computations on level 0 or in the exact scan
+    std::size_t expanded = 0;       // level-0 nodes expanded
+    std::size_t reseeds = 0;        // restarts from random passing ids
 };
 
 // On-disk format version written by save(); load() refuses any other (D-038).
@@ -70,6 +94,22 @@ public:
     // once, but not while vectors are being added.
     [[nodiscard]] std::vector<Neighbor> search(std::span<const float> query, std::size_t k,
                                                std::size_t ef) const;
+
+    // The k nearest stored vectors among the ids in `allow` (whose size must be
+    // size()), closest first, ties by id; fewer than k if fewer pass. The upper
+    // levels are walked without the filter; on level 0 only passing nodes have
+    // their distances computed or enter the candidate list. The exact scan
+    // returns the true answer. Thread-safety as for the unfiltered search.
+    [[nodiscard]] std::vector<Neighbor> search(std::span<const float> query, std::size_t k,
+                                               std::size_t ef, const AllowSet& allow,
+                                               const FilterSearchParams& params = {},
+                                               FilterSearchStats* stats = nullptr) const;
+    // The same, building the allow set from `filter` first.
+    [[nodiscard]] std::vector<Neighbor> search(std::span<const float> query, std::size_t k,
+                                               std::size_t ef, const Filter& filter,
+                                               const FilterIndex& attributes,
+                                               const FilterSearchParams& params = {},
+                                               FilterSearchStats* stats = nullptr) const;
 
     // The whole index as bytes in the format of kHnswFormatVersion, and back.
     [[nodiscard]] std::vector<std::byte> serialize() const;

@@ -6,7 +6,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
+
+#include "lodestone/filter.hpp"
 
 namespace lodestone::bench {
 
@@ -26,7 +29,14 @@ public:
     void set_ef(std::size_t ef);
     // Writes up to k ids, closest first, and returns how many.
     std::size_t search(const float* query, std::size_t k, std::uint32_t* ids) const;
+    // The same, through hnswlib's filter callback: the traversal still visits
+    // and scores every node, and only the result list checks `allow`.
+    std::size_t search_filtered(const float* query, std::size_t k, const lodestone::AllowSet& allow,
+                                std::uint32_t* ids) const;
     [[nodiscard]] std::size_t memory_bytes() const;
+    void save(const std::filesystem::path& path) const;
+    // Replaces the graph with one saved by save(); the space must match.
+    void load(const std::filesystem::path& path, std::size_t capacity);
 
 private:
     struct Impl;

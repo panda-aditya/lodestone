@@ -69,6 +69,7 @@ add_library(lodestone_core
     src/distance.cpp
     src/distance_scalar.cpp
     src/exact_search.cpp
+    src/filter.cpp
     src/hnsw.cpp
 )
 target_include_directories(lodestone_core PUBLIC include)
@@ -120,6 +121,10 @@ if(LODESTONE_BUILD_BENCH)
     target_link_libraries(lodestone_bench_hnsw PRIVATE lodestone_core)
     # SYSTEM: our warning flags (and -Werror) are not applied to hnswlib's headers.
     target_include_directories(lodestone_bench_hnsw SYSTEM PRIVATE ${hnswlib_SOURCE_DIR})
+    # The filtered-search benchmark (docs/FILTERED_SEARCH.md section 5).
+    add_executable(lodestone_bench_filter bench/bench_filter.cpp bench/hnswlib_adapter.cpp)
+    target_link_libraries(lodestone_bench_filter PRIVATE lodestone_core)
+    target_include_directories(lodestone_bench_filter SYSTEM PRIVATE ${hnswlib_SOURCE_DIR})
     if(MSVC)
         set_source_files_properties(bench/hnswlib_adapter.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX512")
     else()
