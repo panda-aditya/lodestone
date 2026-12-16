@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import BinaryIO
 
 import numpy as np
 import numpy.typing as npt
@@ -40,6 +41,17 @@ def dtype_for(path: Path) -> np.dtype[np.generic]:
         ) from None
 
 
+CHUNK_BYTES = 64 << 20
+
+
+def write_array(f: BinaryIO, array: npt.NDArray[np.generic]) -> None:
+    """Write an array's bytes in C order, at most 64 MiB per call. One large
+    write to a file on a network or WSL share can fail with EINVAL."""
+    data = memoryview(np.ascontiguousarray(array).reshape(-1).view(np.uint8))
+    for start in range(0, len(data), CHUNK_BYTES):
+        f.write(data[start : start + CHUNK_BYTES])
+
+
 def write_bin(path: Path, array: npt.NDArray[np.generic]) -> None:
     """Write a 2-D array. Its dtype must already match the suffix: nothing is
     converted silently. The file is written beside its target and renamed into
@@ -55,7 +67,7 @@ def write_bin(path: Path, array: npt.NDArray[np.generic]) -> None:
     tmp = path.with_name(path.name + ".part")
     with tmp.open("wb") as f:
         f.write(np.array([rows, cols], dtype="<u4").tobytes())
-        f.write(np.ascontiguousarray(array, dtype=dtype).tobytes())
+        write_array(f, np.ascontiguousarray(array, dtype=dtype))
     os.replace(tmp, path)
 
 

@@ -33,7 +33,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from lodestone.binfile import read_bin
+from lodestone.binfile import read_bin, write_array
 
 LEVELS = (0.5, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0.001)
 RAND_LABELS_PER_LEVEL = 8
@@ -142,16 +142,16 @@ def write_spmat(path: Path, row_ids: I64, label_ids: I64, rows: int, columns: in
     indptr = np.zeros(rows + 1, dtype="<i8")
     indptr[1:] = np.cumsum(np.bincount(row_ids, minlength=rows))
     with path.open("wb") as f:
-        np.array([rows, columns, len(indices)], dtype="<i8").tofile(f)
-        indptr.tofile(f)
-        indices.tofile(f)
-        np.ones(len(indices), dtype="<f4").tofile(f)
+        write_array(f, np.array([rows, columns, len(indices)], dtype="<i8"))
+        write_array(f, indptr)
+        write_array(f, indices)
+        write_array(f, np.ones(len(indices), dtype="<f4"))
 
 
 def write_i64bin(path: Path, values: I64) -> None:
     with path.open("wb") as f:
-        np.array([len(values), 1], dtype="<u4").tofile(f)
-        values.astype("<i8").tofile(f)
+        write_array(f, np.array([len(values), 1], dtype="<u4"))
+        write_array(f, values.astype("<i8"))
 
 
 def sha256(path: Path) -> str:
@@ -257,7 +257,11 @@ def generate(dataset: Path, metric: str, seed: int) -> dict[str, Any]:
             for row in entries:
                 f.write(json.dumps(row, separators=(",", ":")) + "\n")
 
-    files = sorted(p.name for p in out_dir.iterdir() if p.name != "manifest.json")
+    # Only what this generator writes: ground truth and cached indexes land in
+    # the same directory later and are not part of the workload.
+    files = sorted(
+        ["labels.spmat", "values-rand.i64bin", "values-proj.i64bin"] + [f"{w}.jsonl" for w in lines]
+    )
     manifest = {
         "protocol": "docs/FILTERED_SEARCH.md section 5.2",
         "seed": seed,

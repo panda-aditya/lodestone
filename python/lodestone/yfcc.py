@@ -41,7 +41,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from lodestone.binfile import write_bin
+from lodestone.binfile import write_array, write_bin
 from lodestone.filter_workloads import write_i64bin
 
 SEED = 20261217
@@ -78,10 +78,10 @@ def read_spmat(path: Path) -> tuple[int, int, I64, npt.NDArray[np.int32]]:
 def write_spmat(path: Path, indptr: I64, indices: npt.NDArray[np.int32], cols: int) -> None:
     rows = indptr.size - 1
     with path.open("wb") as f:
-        np.array([rows, cols, indices.size], dtype=np.int64).tofile(f)
-        indptr.astype(np.int64).tofile(f)
-        indices.astype(np.int32).tofile(f)
-        np.ones(indices.size, dtype=np.float32).tofile(f)
+        write_array(f, np.array([rows, cols, indices.size], dtype=np.int64))
+        write_array(f, indptr.astype(np.int64))
+        write_array(f, indices.astype(np.int32))
+        write_array(f, np.ones(indices.size, dtype=np.float32))
 
 
 def take_rows(
