@@ -3,7 +3,7 @@
 #
 #   SPLIT=calib METHODS=exact,traverse2 scripts/filter_sweep.sh OUT_DIR
 #   SPLIT=test METHODS=planner,traverse1,traverse2,exact,postfilter,hnswlib \
-#       THRESHOLD_SIFT=... THRESHOLD_GLOVE=... scripts/filter_sweep.sh OUT_DIR
+#       THRESHOLD_SIFT=... THRESHOLD_GLOVE=... THRESHOLD_YFCC=... scripts/filter_sweep.sh OUT_DIR
 #
 # Needs the benchmark built with -DLODESTONE_BUILD_BENCH=ON (BENCH below), and
 # under $LODESTONE_DATA each dataset with its filters/ directory: the
@@ -36,8 +36,7 @@ EFS=10,16,24,32,48,64,96,128,192,256,384,512,768,1024,2048,4096
 BUILD_CPUS=0,2,4,6,8,10,12,14   # one logical CPU per physical core
 SEARCH_CPU=2
 REPEATS=5
-CALIB=1000
-read -r -a ALL_WORKLOADS <<<"${WORKLOADS:-label-rand label-pos label-neg range-rand range-pos range-neg mixed}"
+SYNTHETIC="label-rand label-pos label-neg range-rand range-pos range-neg mixed"
 
 power() {
     powershell.exe -NoProfile -Command '(Get-CimInstance Win32_Battery).BatteryStatus' 2>/dev/null | tr -d '\r' || true
@@ -45,11 +44,15 @@ power() {
 plan() {
     powercfg.exe /getactivescheme 2>/dev/null | tr -d '\r' | sed -n 's/.*(\(.*\)).*/\1/p' || true
 }
-metric_of() { case "$1" in sift-128-euclidean) echo l2 ;; glove-100-angular) echo cosine ;; esac; }
+metric_of() { case "$1" in sift-128-euclidean | yfcc-1m) echo l2 ;; glove-100-angular) echo cosine ;; esac; }
+# Section 5.4: the first 1,000 queries calibrate on SIFT and GloVe, 5,000 on YFCC.
+calib_of() { case "$1" in yfcc-1m) echo 5000 ;; *) echo 1000 ;; esac; }
+workloads_of() { case "$1" in yfcc-1m) echo tags ;; *) echo "$SYNTHETIC" ;; esac; }
 threshold_of() {
     case "$1" in
         sift-128-euclidean) echo "${THRESHOLD_SIFT:-0}" ;;
         glove-100-angular) echo "${THRESHOLD_GLOVE:-0}" ;;
+        yfcc-1m) echo "${THRESHOLD_YFCC:-0}" ;;
     esac
 }
 values_of() {
@@ -72,6 +75,7 @@ cat > "$OUT/meta.json" <<JSON
   "methods": "$METHODS",
   "threshold_sift": $(threshold_of sift-128-euclidean),
   "threshold_glove": $(threshold_of glove-100-angular),
+  "threshold_yfcc": $(threshold_of yfcc-1m),
   "m": $M,
   "ef_construction": $EF_CONSTRUCTION,
   "efs": [$EFS],
@@ -98,18 +102,19 @@ measure() {  # measure DATASET WORKLOAD OUTFILE [LEVEL]
     echo "$(date -u +%H:%M:%S) $name $w ${level:-all levels}" >&2
     # shellcheck disable=SC2046  # values_of expands to a flag and its value
     taskset -c "$BUILD_CPUS" "$BENCH" search --data "$DATA/$name" --metric "$(metric_of "$name")" \
-        --workload "$w" $(values_of "$w") --k 10 --split "$SPLIT" --calib "$CALIB" \
+        --workload "$w" $(values_of "$w") --k 10 --split "$SPLIT" --calib "$(calib_of "$name")" \
         ${level:+--levels "$level"} --methods "$METHODS" --ef "$EFS" \
         --threshold "$(threshold_of "$name")" --expansion 2 \
         --m "$M" --ef-construction "$EF_CONSTRUCTION" --seed 0 --build-threads 8 \
         --repeats "$REPEATS" --search-cpu "$SEARCH_CPU" --max-pass-seconds 60 >> "$out"
 }
 
-for name in sift-128-euclidean glove-100-angular; do
+for name in sift-128-euclidean glove-100-angular yfcc-1m; do
     [[ " ${DATASETS:-$name} " == *" $name "* ]] || continue
     out="$OUT/$name.jsonl"
     : > "$out"
-    for w in "${ALL_WORKLOADS[@]}"; do
+    for w in $(workloads_of "$name"); do
+        [[ " ${WORKLOADS:-$w} " == *" $w "* ]] || continue
         measure "$name" "$w" "$out"
     done
 done
