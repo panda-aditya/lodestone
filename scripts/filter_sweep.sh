@@ -62,10 +62,23 @@ values_of() {
     esac
 }
 
+# Git inside WSL cannot read the .git file of a worktree created by Windows git, so the
+# caller may pass the commit in LODESTONE_COMMIT (checked clean on the Windows side).
+commit_id() {
+    if [[ -n "${LODESTONE_COMMIT:-}" ]]; then
+        echo "$LODESTONE_COMMIT"
+        return
+    fi
+    local h
+    h=$(git -C "$REPO" rev-parse HEAD 2>/dev/null) || { echo unknown; return; }
+    git -C "$REPO" diff --quiet HEAD -- . 2>/dev/null || h="$h-dirty"
+    echo "$h"
+}
+
 cat > "$OUT/meta.json" <<JSON
 {
   "protocol": "docs/FILTERED_SEARCH.md section 5",
-  "commit": "$(git -C "$REPO" rev-parse HEAD)$(git -C "$REPO" diff --quiet HEAD -- . || echo -dirty)",
+  "commit": "$(commit_id)",
   "started_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
   "cpu": "$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ //')",
   "kernel": "$(uname -r)",

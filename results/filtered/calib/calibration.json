@@ -1,0 +1,1400 @@
+{
+  "glove-100-angular": {
+    "threshold": 25577,
+    "cells": [
+      {
+        "workload": "label-neg",
+        "level": 0.001,
+        "passing": 1258.5,
+        "exact_qps": 6863.6,
+        "traverse_qps": 2861.6570518865888
+      },
+      {
+        "workload": "label-neg",
+        "level": 0.002,
+        "passing": 2112.1,
+        "exact_qps": 4723.9,
+        "traverse_qps": 2334.0263902855377
+      },
+      {
+        "workload": "label-neg",
+        "level": 0.005,
+        "passing": 4617.5,
+        "exact_qps": 2152.3,
+        "traverse_qps": 1341.516976666873
+      },
+      {
+        "workload": "label-neg",
+        "level": 0.01,
+        "passing": 8721.6,
+        "exact_qps": 1279.2,
+        "traverse_qps": 886.8409991047779
+      },
+      {
+        "workload": "label-neg",
+        "level": 0.02,
+        "passing": 18508.6,
+        "exact_qps": 721.4,
+        "traverse_qps": 549.0362711426587
+      },
+      {
+        "workload": "label-neg",
+        "level": 0.05,
+        "passing": 38911.4,
+        "exact_qps": 396.8,
+        "traverse_qps": 300.77502638389217
+      },
+      {
+        "workload": "label-neg",
+        "level": 0.1,
+        "passing": 62202.9,
+        "exact_qps": 264.6,
+        "traverse_qps": 237.6831602804604
+      },
+      {
+        "workload": "label-neg",
+        "level": 0.2,
+        "passing": 155048.8,
+        "exact_qps": 118.1,
+        "traverse_qps": 163.7700550519592
+      },
+      {
+        "workload": "label-neg",
+        "level": 0.5,
+        "passing": 563983.4,
+        "exact_qps": 35.2,
+        "traverse_qps": 256.08605715589897
+      },
+      {
+        "workload": "label-pos",
+        "level": 0.001,
+        "passing": 1329.4,
+        "exact_qps": 4057.4,
+        "traverse_qps": 3027.792223093621
+      },
+      {
+        "workload": "label-pos",
+        "level": 0.002,
+        "passing": 2595.6,
+        "exact_qps": 2545.7,
+        "traverse_qps": 2629.8868964745857
+      },
+      {
+        "workload": "label-pos",
+        "level": 0.005,
+        "passing": 6656.3,
+        "exact_qps": 1295.3,
+        "traverse_qps": 1995.774160360288
+      },
+      {
+        "workload": "label-pos",
+        "level": 0.01,
+        "passing": 14030.6,
+        "exact_qps": 840.2,
+        "traverse_qps": 1357.8122311669608
+      },
+      {
+        "workload": "label-pos",
+        "level": 0.02,
+        "passing": 27624.8,
+        "exact_qps": 540.1,
+        "traverse_qps": 1179.080616462441
+      },
+      {
+        "workload": "label-pos",
+        "level": 0.05,
+        "passing": 62846.9,
+        "exact_qps": 268.4,
+        "traverse_qps": 840.4863496443007
+      },
+      {
+        "workload": "label-pos",
+        "level": 0.1,
+        "passing": 141610.5,
+        "exact_qps": 128.0,
+        "traverse_qps": 692.0368478846149
+      },
+      {
+        "workload": "label-pos",
+        "level": 0.2,
+        "passing": 259950.8,
+        "exact_qps": 72.7,
+        "traverse_qps": 601.0855636845289
+      },
+      {
+        "workload": "label-pos",
+        "level": 0.5,
+        "passing": 619530.6,
+        "exact_qps": 32.4,
+        "traverse_qps": 549.6301714612524
+      },
+      {
+        "workload": "label-rand",
+        "level": 0.001,
+        "passing": 1168.5,
+        "exact_qps": 7449.4,
+        "traverse_qps": 62.90158043766685
+      },
+      {
+        "workload": "label-rand",
+        "level": 0.002,
+        "passing": 2379.2,
+        "exact_qps": 4146.6,
+        "traverse_qps": 30.021544147852385
+      },
+      {
+        "workload": "label-rand",
+        "level": 0.005,
+        "passing": 5939.6,
+        "exact_qps": 1738.5,
+        "traverse_qps": 119.42049384769768
+      },
+      {
+        "workload": "label-rand",
+        "level": 0.01,
+        "passing": 11798.5,
+        "exact_qps": 1045.1,
+        "traverse_qps": 201.65379548678263
+      },
+      {
+        "workload": "label-rand",
+        "level": 0.02,
+        "passing": 23681.3,
+        "exact_qps": 668.3,
+        "traverse_qps": 298.0695275724016
+      },
+      {
+        "workload": "label-rand",
+        "level": 0.05,
+        "passing": 59027.1,
+        "exact_qps": 299.3,
+        "traverse_qps": 356.6906720376816
+      },
+      {
+        "workload": "label-rand",
+        "level": 0.1,
+        "passing": 118246.9,
+        "exact_qps": 155.2,
+        "traverse_qps": 352.3313357789238
+      },
+      {
+        "workload": "label-rand",
+        "level": 0.2,
+        "passing": 236968.1,
+        "exact_qps": 81.5,
+        "traverse_qps": 353.8623444809996
+      },
+      {
+        "workload": "label-rand",
+        "level": 0.5,
+        "passing": 591974.7,
+        "exact_qps": 34.8,
+        "traverse_qps": 414.51354958481045
+      },
+      {
+        "workload": "mixed",
+        "level": 0.001,
+        "passing": 1182.2,
+        "exact_qps": 4294.8,
+        "traverse_qps": 57.70808059631066
+      },
+      {
+        "workload": "mixed",
+        "level": 0.002,
+        "passing": 2365.7,
+        "exact_qps": 2672.2,
+        "traverse_qps": 30.356417682245844
+      },
+      {
+        "workload": "mixed",
+        "level": 0.005,
+        "passing": 5911.1,
+        "exact_qps": 1341.5,
+        "traverse_qps": 106.60515958125946
+      },
+      {
+        "workload": "mixed",
+        "level": 0.01,
+        "passing": 11816.5,
+        "exact_qps": 890.0,
+        "traverse_qps": 222.77107579927056
+      },
+      {
+        "workload": "mixed",
+        "level": 0.02,
+        "passing": 23643.5,
+        "exact_qps": 605.9,
+        "traverse_qps": 286.52900461493607
+      },
+      {
+        "workload": "mixed",
+        "level": 0.05,
+        "passing": 59106.7,
+        "exact_qps": 273.6,
+        "traverse_qps": 346.9654137048337
+      },
+      {
+        "workload": "range-neg",
+        "level": 0.001,
+        "passing": 1184.0,
+        "exact_qps": 19732.2,
+        "traverse_qps": 244.9621406739562
+      },
+      {
+        "workload": "range-neg",
+        "level": 0.002,
+        "passing": 2367.0,
+        "exact_qps": 10013.4,
+        "traverse_qps": 269.7076062748424
+      },
+      {
+        "workload": "range-neg",
+        "level": 0.005,
+        "passing": 5918.0,
+        "exact_qps": 2691.1,
+        "traverse_qps": 291.3239054401453
+      },
+      {
+        "workload": "range-neg",
+        "level": 0.01,
+        "passing": 11835.0,
+        "exact_qps": 1052.3,
+        "traverse_qps": 305.680239517803
+      },
+      {
+        "workload": "range-neg",
+        "level": 0.02,
+        "passing": 23670.0,
+        "exact_qps": 623.8,
+        "traverse_qps": 316.5077969392111
+      },
+      {
+        "workload": "range-neg",
+        "level": 0.05,
+        "passing": 59176.0,
+        "exact_qps": 281.5,
+        "traverse_qps": 328.9495651178796
+      },
+      {
+        "workload": "range-neg",
+        "level": 0.1,
+        "passing": 118351.0,
+        "exact_qps": 149.9,
+        "traverse_qps": 325.5593854801398
+      },
+      {
+        "workload": "range-neg",
+        "level": 0.2,
+        "passing": 236703.0,
+        "exact_qps": 75.2,
+        "traverse_qps": 326.45663113651653
+      },
+      {
+        "workload": "range-neg",
+        "level": 0.5,
+        "passing": 591757.0,
+        "exact_qps": 34.0,
+        "traverse_qps": 403.0775557401641
+      },
+      {
+        "workload": "range-pos",
+        "level": 0.001,
+        "passing": 1184.0,
+        "exact_qps": 4331.2,
+        "traverse_qps": 61.06975096297234
+      },
+      {
+        "workload": "range-pos",
+        "level": 0.002,
+        "passing": 2367.0,
+        "exact_qps": 2633.2,
+        "traverse_qps": 39.38530755358521
+      },
+      {
+        "workload": "range-pos",
+        "level": 0.005,
+        "passing": 5918.0,
+        "exact_qps": 1355.9,
+        "traverse_qps": 166.34339567534022
+      },
+      {
+        "workload": "range-pos",
+        "level": 0.01,
+        "passing": 11835.0,
+        "exact_qps": 892.8,
+        "traverse_qps": 264.5090201632693
+      },
+      {
+        "workload": "range-pos",
+        "level": 0.02,
+        "passing": 23670.0,
+        "exact_qps": 599.2,
+        "traverse_qps": 351.7334528847043
+      },
+      {
+        "workload": "range-pos",
+        "level": 0.05,
+        "passing": 59176.0,
+        "exact_qps": 279.6,
+        "traverse_qps": 414.9639971204519
+      },
+      {
+        "workload": "range-pos",
+        "level": 0.1,
+        "passing": 118351.0,
+        "exact_qps": 149.4,
+        "traverse_qps": 429.3432752779152
+      },
+      {
+        "workload": "range-pos",
+        "level": 0.2,
+        "passing": 236703.0,
+        "exact_qps": 79.1,
+        "traverse_qps": 426.46165022600087
+      },
+      {
+        "workload": "range-pos",
+        "level": 0.5,
+        "passing": 591757.0,
+        "exact_qps": 33.8,
+        "traverse_qps": 503.4636940036338
+      },
+      {
+        "workload": "range-rand",
+        "level": 0.001,
+        "passing": 1182.8,
+        "exact_qps": 4343.1,
+        "traverse_qps": 60.089869953700465
+      },
+      {
+        "workload": "range-rand",
+        "level": 0.002,
+        "passing": 2366.9,
+        "exact_qps": 2624.7,
+        "traverse_qps": 31.50244272611324
+      },
+      {
+        "workload": "range-rand",
+        "level": 0.005,
+        "passing": 5920.7,
+        "exact_qps": 1392.6,
+        "traverse_qps": 112.65319128523478
+      },
+      {
+        "workload": "range-rand",
+        "level": 0.01,
+        "passing": 11839.4,
+        "exact_qps": 906.6,
+        "traverse_qps": 202.1962530851673
+      },
+      {
+        "workload": "range-rand",
+        "level": 0.02,
+        "passing": 23676.7,
+        "exact_qps": 599.4,
+        "traverse_qps": 286.44533360915847
+      },
+      {
+        "workload": "range-rand",
+        "level": 0.05,
+        "passing": 59198.7,
+        "exact_qps": 280.3,
+        "traverse_qps": 351.11872346071846
+      },
+      {
+        "workload": "range-rand",
+        "level": 0.1,
+        "passing": 118386.5,
+        "exact_qps": 149.5,
+        "traverse_qps": 363.1367128683375
+      },
+      {
+        "workload": "range-rand",
+        "level": 0.2,
+        "passing": 236756.6,
+        "exact_qps": 79.1,
+        "traverse_qps": 369.8557768482448
+      },
+      {
+        "workload": "range-rand",
+        "level": 0.5,
+        "passing": 591971.5,
+        "exact_qps": 33.6,
+        "traverse_qps": 424.6090011747006
+      }
+    ],
+    "candidates": [
+      {
+        "threshold": 0.0,
+        "score": 344.89471270931693
+      },
+      {
+        "threshold": 1175.3300387550723,
+        "score": 349.6690301909487
+      },
+      {
+        "threshold": 1182.4999619450311,
+        "score": 353.97879324980335
+      },
+      {
+        "threshold": 1183.3998478958833,
+        "score": 358.25929563348
+      },
+      {
+        "threshold": 1220.681776713325,
+        "score": 366.9097823103876
+      },
+      {
+        "threshold": 1293.4643017880317,
+        "score": 367.7846135499945
+      },
+      {
+        "threshold": 1675.656808538073,
+        "score": 368.0773222096879
+      },
+      {
+        "threshold": 2235.3064599736654,
+        "score": 368.78236209860546
+      },
+      {
+        "threshold": 2366.2999239318756,
+        "score": 373.2600115298506
+      },
+      {
+        "threshold": 2366.949999471894,
+        "score": 377.6826683229453
+      },
+      {
+        "threshold": 2373.092160030874,
+        "score": 385.49957163901746
+      },
+      {
+        "threshold": 2485.0455770468275,
+        "score": 390.4277003771569
+      },
+      {
+        "threshold": 3461.962304820779,
+        "score": 390.39516519833404
+      },
+      {
+        "threshold": 5224.414249463762,
+        "score": 390.8679011903302
+      },
+      {
+        "threshold": 5914.548993794878,
+        "score": 393.4003129483103
+      },
+      {
+        "threshold": 5919.34984605573,
+        "score": 397.7217489531516
+      },
+      {
+        "threshold": 5930.142470463927,
+        "score": 400.2363627399755
+      },
+      {
+        "threshold": 6287.746772890906,
+        "score": 402.91448986492793
+      },
+      {
+        "threshold": 7619.290392155953,
+        "score": 402.4822001681063
+      },
+      {
+        "threshold": 10144.052326363464,
+        "score": 402.84852462031307
+      },
+      {
+        "threshold": 11807.496569976212,
+        "score": 404.4938401306201
+      },
+      {
+        "threshold": 11825.746382364201,
+        "score": 405.8789169150884
+      },
+      {
+        "threshold": 11837.19979555976,
+        "score": 408.3315980903529
+      },
+      {
+        "threshold": 12888.51758892387,
+        "score": 409.83206065318103
+      },
+      {
+        "threshold": 16114.79950728522,
+        "score": 409.35207058201235
+      },
+      {
+        "threshold": 20919.084207966658,
+        "score": 409.6250998434995
+      },
+      {
+        "threshold": 23656.746289378007,
+        "score": 410.3739750306714
+      },
+      {
+        "threshold": 23673.349762971862,
+        "score": 411.5851787382612
+      },
+      {
+        "threshold": 23678.999888297647,
+        "score": 412.32356018284196
+      },
+      {
+        "threshold": 25577.161223247585,
+        "score": 413.1309705840658
+      },
+      {
+        "threshold": 32785.96716157692,
+        "score": 412.3502346164823
+      },
+      {
+        "threshold": 47925.224036409054,
+        "score": 412.6273044272537
+      },
+      {
+        "threshold": 59066.886591134964,
+        "score": 412.45188190081075
+      },
+      {
+        "threshold": 59141.33984955025,
+        "score": 412.21432398390033
+      },
+      {
+        "threshold": 59187.34891173957,
+        "score": 411.6637202377989
+      },
+      {
+        "threshold": 60682.211695273596,
+        "score": 411.43845628621733
+      },
+      {
+        "threshold": 62524.07085283235,
+        "score": 411.5457370104654
+      },
+      {
+        "threshold": 86205.86464742407,
+        "score": 410.4042347036024
+      },
+      {
+        "threshold": 118298.93854933779,
+        "score": 409.58437728366715
+      },
+      {
+        "threshold": 118368.7486691483,
+        "score": 407.753171298164
+      },
+      {
+        "threshold": 129478.84560131821,
+        "score": 406.8656883081612
+      },
+      {
+        "threshold": 148177.3872505518,
+        "score": 405.1780793694926
+      },
+      {
+        "threshold": 191573.78762868367,
+        "score": 404.8511477520801
+      },
+      {
+        "threshold": 236729.79848299624,
+        "score": 401.69819230203086
+      },
+      {
+        "threshold": 236862.32639332916,
+        "score": 400.155792039457
+      },
+      {
+        "threshold": 248193.5679454244,
+        "score": 398.6874870795929
+      },
+      {
+        "threshold": 382894.15772079886,
+        "score": 396.5750911708712
+      },
+      {
+        "threshold": 577703.3190434342,
+        "score": 394.5906237047199
+      },
+      {
+        "threshold": 591864.2402827695,
+        "score": 389.4168044400716
+      },
+      {
+        "threshold": 591973.0999978377,
+        "score": 386.8801617588095
+      },
+      {
+        "threshold": 605595.9387874228,
+        "score": 384.40267348256253
+      },
+      {
+        "threshold": 619530.6,
+        "score": 381.57158626883194
+      }
+    ]
+  },
+  "sift-128-euclidean": {
+    "threshold": 50007,
+    "cells": [
+      {
+        "workload": "label-neg",
+        "level": 0.001,
+        "passing": 3038.2,
+        "exact_qps": 5136.5,
+        "traverse_qps": 2615.259239114888
+      },
+      {
+        "workload": "label-neg",
+        "level": 0.002,
+        "passing": 4601.1,
+        "exact_qps": 2802.4,
+        "traverse_qps": 2515.0598000624623
+      },
+      {
+        "workload": "label-neg",
+        "level": 0.005,
+        "passing": 9188.8,
+        "exact_qps": 1381.9,
+        "traverse_qps": 1565.4747621589952
+      },
+      {
+        "workload": "label-neg",
+        "level": 0.01,
+        "passing": 15978.6,
+        "exact_qps": 812.7,
+        "traverse_qps": 1069.1230886273418
+      },
+      {
+        "workload": "label-neg",
+        "level": 0.02,
+        "passing": 28849.5,
+        "exact_qps": 489.6,
+        "traverse_qps": 779.1086979887478
+      },
+      {
+        "workload": "label-neg",
+        "level": 0.05,
+        "passing": 61109.4,
+        "exact_qps": 250.5,
+        "traverse_qps": 586.0850376466078
+      },
+      {
+        "workload": "label-neg",
+        "level": 0.1,
+        "passing": 101192.9,
+        "exact_qps": 151.8,
+        "traverse_qps": 617.0248772028709
+      },
+      {
+        "workload": "label-neg",
+        "level": 0.2,
+        "passing": 198341.3,
+        "exact_qps": 83.6,
+        "traverse_qps": 2591.814101254707
+      },
+      {
+        "workload": "label-neg",
+        "level": 0.5,
+        "passing": 499262.7,
+        "exact_qps": 37.3,
+        "traverse_qps": 2623.4942525137403
+      },
+      {
+        "workload": "label-pos",
+        "level": 0.001,
+        "passing": 1087.4,
+        "exact_qps": 5036.4,
+        "traverse_qps": 7233.092014472914
+      },
+      {
+        "workload": "label-pos",
+        "level": 0.002,
+        "passing": 2183.5,
+        "exact_qps": 3117.2,
+        "traverse_qps": 6472.310945564406
+      },
+      {
+        "workload": "label-pos",
+        "level": 0.005,
+        "passing": 5612.3,
+        "exact_qps": 1529.8,
+        "traverse_qps": 5707.611561854489
+      },
+      {
+        "workload": "label-pos",
+        "level": 0.01,
+        "passing": 11105.9,
+        "exact_qps": 969.7,
+        "traverse_qps": 5236.109569892979
+      },
+      {
+        "workload": "label-pos",
+        "level": 0.02,
+        "passing": 22069.7,
+        "exact_qps": 571.1,
+        "traverse_qps": 4785.348431639316
+      },
+      {
+        "workload": "label-pos",
+        "level": 0.05,
+        "passing": 53930.7,
+        "exact_qps": 290.7,
+        "traverse_qps": 4856.9020306849025
+      },
+      {
+        "workload": "label-pos",
+        "level": 0.1,
+        "passing": 102511.9,
+        "exact_qps": 164.6,
+        "traverse_qps": 4809.414385240072
+      },
+      {
+        "workload": "label-pos",
+        "level": 0.2,
+        "passing": 212033.3,
+        "exact_qps": 83.6,
+        "traverse_qps": 4872.131379197527
+      },
+      {
+        "workload": "label-pos",
+        "level": 0.5,
+        "passing": 500737.3,
+        "exact_qps": 39.7,
+        "traverse_qps": 5686.8986706187725
+      },
+      {
+        "workload": "label-rand",
+        "level": 0.001,
+        "passing": 1001.9,
+        "exact_qps": 13476.4,
+        "traverse_qps": 151.38916075511952
+      },
+      {
+        "workload": "label-rand",
+        "level": 0.002,
+        "passing": 1988.9,
+        "exact_qps": 4761.0,
+        "traverse_qps": 59.464047373258076
+      },
+      {
+        "workload": "label-rand",
+        "level": 0.005,
+        "passing": 4989.8,
+        "exact_qps": 1842.4,
+        "traverse_qps": 136.2704239496239
+      },
+      {
+        "workload": "label-rand",
+        "level": 0.01,
+        "passing": 9970.8,
+        "exact_qps": 1008.2,
+        "traverse_qps": 1149.8157017633189
+      },
+      {
+        "workload": "label-rand",
+        "level": 0.02,
+        "passing": 19989.7,
+        "exact_qps": 667.8,
+        "traverse_qps": 1872.909433192734
+      },
+      {
+        "workload": "label-rand",
+        "level": 0.05,
+        "passing": 49913.3,
+        "exact_qps": 310.0,
+        "traverse_qps": 2582.488744223946
+      },
+      {
+        "workload": "label-rand",
+        "level": 0.1,
+        "passing": 99920.8,
+        "exact_qps": 155.4,
+        "traverse_qps": 2489.658285365493
+      },
+      {
+        "workload": "label-rand",
+        "level": 0.2,
+        "passing": 200195.1,
+        "exact_qps": 75.9,
+        "traverse_qps": 2320.9766907409553
+      },
+      {
+        "workload": "label-rand",
+        "level": 0.5,
+        "passing": 500176.5,
+        "exact_qps": 32.5,
+        "traverse_qps": 2717.91697671748
+      },
+      {
+        "workload": "mixed",
+        "level": 0.001,
+        "passing": 998.6,
+        "exact_qps": 5001.0,
+        "traverse_qps": 145.3266707993161
+      },
+      {
+        "workload": "mixed",
+        "level": 0.002,
+        "passing": 1998.4,
+        "exact_qps": 2939.4,
+        "traverse_qps": 60.52311487334226
+      },
+      {
+        "workload": "mixed",
+        "level": 0.005,
+        "passing": 4994.9,
+        "exact_qps": 1614.6,
+        "traverse_qps": 46.77376854215117
+      },
+      {
+        "workload": "mixed",
+        "level": 0.01,
+        "passing": 9996.0,
+        "exact_qps": 916.5,
+        "traverse_qps": 1051.0015442567217
+      },
+      {
+        "workload": "mixed",
+        "level": 0.02,
+        "passing": 19974.9,
+        "exact_qps": 664.6,
+        "traverse_qps": 1878.1969444156748
+      },
+      {
+        "workload": "mixed",
+        "level": 0.05,
+        "passing": 49916.5,
+        "exact_qps": 308.0,
+        "traverse_qps": 2555.5082567130876
+      },
+      {
+        "workload": "range-neg",
+        "level": 0.001,
+        "passing": 1000.0,
+        "exact_qps": 27527.5,
+        "traverse_qps": 1481.2015840468077
+      },
+      {
+        "workload": "range-neg",
+        "level": 0.002,
+        "passing": 2000.0,
+        "exact_qps": 12152.8,
+        "traverse_qps": 333.76691573008213
+      },
+      {
+        "workload": "range-neg",
+        "level": 0.005,
+        "passing": 5000.0,
+        "exact_qps": 3570.7,
+        "traverse_qps": 74.30262599686966
+      },
+      {
+        "workload": "range-neg",
+        "level": 0.01,
+        "passing": 10000.0,
+        "exact_qps": 1306.6,
+        "traverse_qps": null
+      },
+      {
+        "workload": "range-neg",
+        "level": 0.02,
+        "passing": 20000.0,
+        "exact_qps": 667.5,
+        "traverse_qps": null
+      },
+      {
+        "workload": "range-neg",
+        "level": 0.05,
+        "passing": 50000.0,
+        "exact_qps": 306.5,
+        "traverse_qps": null
+      },
+      {
+        "workload": "range-neg",
+        "level": 0.1,
+        "passing": 100000.0,
+        "exact_qps": 166.0,
+        "traverse_qps": 1259.3111893295782
+      },
+      {
+        "workload": "range-neg",
+        "level": 0.2,
+        "passing": 200000.0,
+        "exact_qps": 88.1,
+        "traverse_qps": 1449.15735109334
+      },
+      {
+        "workload": "range-neg",
+        "level": 0.5,
+        "passing": 500000.0,
+        "exact_qps": 37.9,
+        "traverse_qps": 2678.0146714301177
+      },
+      {
+        "workload": "range-pos",
+        "level": 0.001,
+        "passing": 1000.0,
+        "exact_qps": 5268.3,
+        "traverse_qps": 139.5385890015198
+      },
+      {
+        "workload": "range-pos",
+        "level": 0.002,
+        "passing": 2000.0,
+        "exact_qps": 3183.3,
+        "traverse_qps": 120.7852548606988
+      },
+      {
+        "workload": "range-pos",
+        "level": 0.005,
+        "passing": 5000.0,
+        "exact_qps": 1512.3,
+        "traverse_qps": 1246.4949624298436
+      },
+      {
+        "workload": "range-pos",
+        "level": 0.01,
+        "passing": 10000.0,
+        "exact_qps": 1009.8,
+        "traverse_qps": 2227.09295935445
+      },
+      {
+        "workload": "range-pos",
+        "level": 0.02,
+        "passing": 20000.0,
+        "exact_qps": 653.4,
+        "traverse_qps": 2747.357620433351
+      },
+      {
+        "workload": "range-pos",
+        "level": 0.05,
+        "passing": 50000.0,
+        "exact_qps": 310.2,
+        "traverse_qps": 3297.6968481204904
+      },
+      {
+        "workload": "range-pos",
+        "level": 0.1,
+        "passing": 100000.0,
+        "exact_qps": 165.0,
+        "traverse_qps": 3506.922671617182
+      },
+      {
+        "workload": "range-pos",
+        "level": 0.2,
+        "passing": 200000.0,
+        "exact_qps": 88.0,
+        "traverse_qps": 3824.676863765612
+      },
+      {
+        "workload": "range-pos",
+        "level": 0.5,
+        "passing": 500000.0,
+        "exact_qps": 37.9,
+        "traverse_qps": 4239.118987387377
+      },
+      {
+        "workload": "range-rand",
+        "level": 0.001,
+        "passing": 1001.9,
+        "exact_qps": 5155.6,
+        "traverse_qps": 146.91622868503708
+      },
+      {
+        "workload": "range-rand",
+        "level": 0.002,
+        "passing": 1999.3,
+        "exact_qps": 3175.5,
+        "traverse_qps": 64.30693197596379
+      },
+      {
+        "workload": "range-rand",
+        "level": 0.005,
+        "passing": 5000.3,
+        "exact_qps": 1605.5,
+        "traverse_qps": 38.9408742343996
+      },
+      {
+        "workload": "range-rand",
+        "level": 0.01,
+        "passing": 9998.3,
+        "exact_qps": 962.1,
+        "traverse_qps": 1126.8271935638013
+      },
+      {
+        "workload": "range-rand",
+        "level": 0.02,
+        "passing": 20001.9,
+        "exact_qps": 661.9,
+        "traverse_qps": 1833.3171630515722
+      },
+      {
+        "workload": "range-rand",
+        "level": 0.05,
+        "passing": 50013.4,
+        "exact_qps": 306.5,
+        "traverse_qps": 2547.411665477784
+      },
+      {
+        "workload": "range-rand",
+        "level": 0.1,
+        "passing": 100027.8,
+        "exact_qps": 165.9,
+        "traverse_qps": 2715.295183574561
+      },
+      {
+        "workload": "range-rand",
+        "level": 0.2,
+        "passing": 199963.9,
+        "exact_qps": 87.2,
+        "traverse_qps": 2711.863210278175
+      },
+      {
+        "workload": "range-rand",
+        "level": 0.5,
+        "passing": 499522.4,
+        "exact_qps": 36.3,
+        "traverse_qps": 3131.347604803074
+      }
+    ],
+    "candidates": [
+      {
+        "threshold": 0.0,
+        "score": -Infinity
+      },
+      {
+        "threshold": 999.2997548283498,
+        "score": -Infinity
+      },
+      {
+        "threshold": 1000.9495491781792,
+        "score": -Infinity
+      },
+      {
+        "threshold": 1043.774908684818,
+        "score": -Infinity
+      },
+      {
+        "threshold": 1470.622269653224,
+        "score": -Infinity
+      },
+      {
+        "threshold": 1993.6443414009432,
+        "score": -Infinity
+      },
+      {
+        "threshold": 1998.8499493458733,
+        "score": -Infinity
+      },
+      {
+        "threshold": 1999.6499693696394,
+        "score": -Infinity
+      },
+      {
+        "threshold": 2089.736825535694,
+        "score": -Infinity
+      },
+      {
+        "threshold": 2575.6377268552346,
+        "score": -Infinity
+      },
+      {
+        "threshold": 3738.8583845874664,
+        "score": -Infinity
+      },
+      {
+        "threshold": 4791.510073035431,
+        "score": -Infinity
+      },
+      {
+        "threshold": 4992.349348753551,
+        "score": -Infinity
+      },
+      {
+        "threshold": 4997.449349418161,
+        "score": -Infinity
+      },
+      {
+        "threshold": 5000.149997750067,
+        "score": -Infinity
+      },
+      {
+        "threshold": 5297.469555363202,
+        "score": -Infinity
+      },
+      {
+        "threshold": 7181.246565882555,
+        "score": -Infinity
+      },
+      {
+        "threshold": 9571.817332147537,
+        "score": -Infinity
+      },
+      {
+        "threshold": 9983.392048797843,
+        "score": -Infinity
+      },
+      {
+        "threshold": 9997.149933856148,
+        "score": -Infinity
+      },
+      {
+        "threshold": 9999.149963871929,
+        "score": -Infinity
+      },
+      {
+        "threshold": 10538.453396964851,
+        "score": -Infinity
+      },
+      {
+        "threshold": 13321.28874170964,
+        "score": -Infinity
+      },
+      {
+        "threshold": 17865.355779832655,
+        "score": -Infinity
+      },
+      {
+        "threshold": 19982.298629787314,
+        "score": -Infinity
+      },
+      {
+        "threshold": 19994.849336766707,
+        "score": -Infinity
+      },
+      {
+        "threshold": 20000.949977438573,
+        "score": -Infinity
+      },
+      {
+        "threshold": 21010.376779820013,
+        "score": -Infinity
+      },
+      {
+        "threshold": 25232.91124999254,
+        "score": -Infinity
+      },
+      {
+        "threshold": 37946.98602458435,
+        "score": -Infinity
+      },
+      {
+        "threshold": 49914.899974356355,
+        "score": -Infinity
+      },
+      {
+        "threshold": 49958.23255480522,
+        "score": -Infinity
+      },
+      {
+        "threshold": 50006.69955116014,
+        "score": 453.87852854015574
+      },
+      {
+        "threshold": 51935.129453771464,
+        "score": 451.7609132060205
+      },
+      {
+        "threshold": 57407.9499597399,
+        "score": 448.9450489421895
+      },
+      {
+        "threshold": 78141.53911665677,
+        "score": 448.09504296822774
+      },
+      {
+        "threshold": 99960.39215609351,
+        "score": 445.321144660913
+      },
+      {
+        "threshold": 100013.89903408426,
+        "score": 440.2382635476683
+      },
+      {
+        "threshold": 100608.66345708007,
+        "score": 437.4429927951747
+      },
+      {
+        "threshold": 101850.26482788348,
+        "score": 436.04064731742795
+      },
+      {
+        "threshold": 142591.52678707804,
+        "score": 432.6658349994136
+      },
+      {
+        "threshold": 199150.94747218754,
+        "score": 429.2317651847991
+      },
+      {
+        "threshold": 199981.94918542024,
+        "score": 425.7945783066138
+      },
+      {
+        "threshold": 200097.52622159026,
+        "score": 419.22242086209144
+      },
+      {
+        "threshold": 206029.19137061623,
+        "score": 415.8020941830347
+      },
+      {
+        "threshold": 325361.8260458808,
+        "score": 411.7368509279256
+      },
+      {
+        "threshold": 499392.53311846784,
+        "score": 407.4835818622215
+      },
+      {
+        "threshold": 499761.14294730837,
+        "score": 403.02618086795036
+      },
+      {
+        "threshold": 500088.2422133118,
+        "score": 394.0511413467464
+      },
+      {
+        "threshold": 500456.821447615,
+        "score": 389.6247603875633
+      },
+      {
+        "threshold": 500737.3,
+        "score": 384.6601912458297
+      }
+    ]
+  },
+  "yfcc-1m": {
+    "threshold": 10002,
+    "cells": [
+      {
+        "workload": "tags",
+        "level": 1e-05,
+        "passing": 38.7,
+        "exact_qps": 45289.3,
+        "traverse_qps": 2497.775419394272
+      },
+      {
+        "workload": "tags",
+        "level": 0.0001,
+        "passing": 142.8,
+        "exact_qps": 20584.7,
+        "traverse_qps": 913.4387221809453
+      },
+      {
+        "workload": "tags",
+        "level": 0.0002,
+        "passing": 323.4,
+        "exact_qps": 10559.4,
+        "traverse_qps": 412.8174802385373
+      },
+      {
+        "workload": "tags",
+        "level": 0.0005,
+        "passing": 716.2,
+        "exact_qps": 6544.5,
+        "traverse_qps": 207.1404792415561
+      },
+      {
+        "workload": "tags",
+        "level": 0.001,
+        "passing": 1496.4,
+        "exact_qps": 3163.9,
+        "traverse_qps": 96.29633516637604
+      },
+      {
+        "workload": "tags",
+        "level": 0.002,
+        "passing": 3294.7,
+        "exact_qps": 1694.8,
+        "traverse_qps": 61.15966516007622
+      },
+      {
+        "workload": "tags",
+        "level": 0.005,
+        "passing": 7105.9,
+        "exact_qps": 992.8,
+        "traverse_qps": 847.1425711622227
+      },
+      {
+        "workload": "tags",
+        "level": 0.01,
+        "passing": 14079.7,
+        "exact_qps": 603.1,
+        "traverse_qps": 1903.6415167597916
+      },
+      {
+        "workload": "tags",
+        "level": 0.02,
+        "passing": 30216.8,
+        "exact_qps": 326.1,
+        "traverse_qps": 2717.3581829646555
+      },
+      {
+        "workload": "tags",
+        "level": 0.05,
+        "passing": 73187.9,
+        "exact_qps": 149.8,
+        "traverse_qps": 3558.2561629310812
+      },
+      {
+        "workload": "tags",
+        "level": 0.1,
+        "passing": 144028.0,
+        "exact_qps": 80.3,
+        "traverse_qps": 3551.828014592459
+      }
+    ],
+    "candidates": [
+      {
+        "threshold": 0.0,
+        "score": 73.2307449098509
+      },
+      {
+        "threshold": 74.33949152368477,
+        "score": 76.1284152078529
+      },
+      {
+        "threshold": 214.89885993182932,
+        "score": 79.24350227492559
+      },
+      {
+        "threshold": 481.26819965586753,
+        "score": 82.48526845357992
+      },
+      {
+        "threshold": 1035.2399142227855,
+        "score": 85.93825152804179
+      },
+      {
+        "threshold": 2220.4029093837903,
+        "score": 89.4303819892113
+      },
+      {
+        "threshold": 4838.575072270761,
+        "score": 92.75221410173673
+      },
+      {
+        "threshold": 10002.446712179975,
+        "score": 92.91087433027326
+      },
+      {
+        "threshold": 20626.281268323673,
+        "score": 91.76143343211832
+      },
+      {
+        "threshold": 47026.63220686763,
+        "score": 89.64122208386154
+      },
+      {
+        "threshold": 102669.8926716104,
+        "score": 86.4734972929836
+      },
+      {
+        "threshold": 144028.0,
+        "score": 82.68404923031169
+      }
+    ]
+  }
+}

@@ -351,3 +351,12 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
 - **Question:** D-045 took the FAISS HNSW curve from the FAISS copy inside the ACORN fork. Is that copy a fair stand-in for FAISS?
 - **Answer:** No, and the curve is dropped. Built outside the benchmark on the 100k SIFT smoke set (M 32, efConstruction 200), with no filter, the fork's `IndexHNSWFlat` reached recall@10 of 0.45, 0.72 and 0.91 at ef 16, 64 and 256, with 1 or 8 build threads alike. On the same data hnswlib reached 0.95 at ef 16, and Lodestone 0.92. The fork changes FAISS's HNSW code (for example, it limits how many neighbours greedy search visits during construction), so its HNSW is not FAISS as released. hnswlib remains the stock-HNSW baseline (D-040). A curve from a released FAISS would need a separate build, which is left out of Phase 3.
 - **Reason:** A baseline that is much weaker than the library it is named after would flatter Lodestone. Reporting the check and dropping the curve is more honest than showing it.
+
+### D-051: The planner thresholds, fitted on calibration queries
+- **Date:** 2026-12-18
+- **Question:** What threshold T does the rule in `docs/FILTERED_SEARCH.md` section 5.6 give each dataset?
+- **Answer:** Fitted by `python -m lodestone.filter_eval calibrate` on the calibration run `results/filtered/calib` (registered as study `filter-calib`, 2,227 points) and now frozen:
+  - **SIFT-1M:** T = 50,007, so the exact scan answers any query that at most about 5% of vectors pass.
+  - **GloVe-100:** T = 25,577, about 2.2%.
+  - **YFCC 1M subset:** T = 10,002, about 1%.
+- **Reason:** These are the rule's output, unchanged. On SIFT the threshold is set by a constraint rather than by speed: at `range-neg` levels 0.01, 0.02 and 0.05, the expansion-2 traversal never reaches recall 0.95 (its best is 0.927, 0.922 and 0.942 at ef 4096), so every candidate below 50,000 is ruled out. A smaller T would have been faster elsewhere: at `label-rand` 0.05, for example, the traversal reaches 0.95 at about 2,580 queries per second against the exact scan's 310. A single count threshold cannot tell a negatively correlated range from a random one; the README's Limits section will say so. Per-cell numbers are in `results/filtered/calib/calibration.json`.
