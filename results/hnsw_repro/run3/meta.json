@@ -1,0 +1,46 @@
+{
+  "protocol": "docs/HNSW_REPRODUCTION.md",
+  "commit": "1a7f1014d06a9f07e9c78bb6a9d37c8a07665cfc",
+  "started_utc": "2026-12-16T07:10:41Z",
+  "cpu": "AMD Ryzen 9 8945HS w/ Radeon 780M Graphics",
+  "kernel": "6.18.33.2-microsoft-standard-WSL2",
+  "battery_status_at_start": "2",
+  "power_plan": "Ultimate Performance",
+  "m_values": [
+    8,
+    16,
+    32,
+    48
+  ],
+  "ef_construction": 200,
+  "efs": [
+    10,
+    16,
+    24,
+    32,
+    48,
+    64,
+    96,
+    128,
+    192,
+    256,
+    384,
+    512,
+    768,
+    1024
+  ],
+  "build_cpus": "0,2,4,6,8,10,12,14",
+  "search_cpu": 2,
+  "sessions_utc": [
+    [
+      "2026-12-16T07:10:41Z",
+      "2026-12-16T09:36:26Z"
+    ],
+    [
+      "2026-12-16T13:20:26Z",
+      "2026-12-16T14:53:16Z"
+    ]
+  ],
+  "ended_utc": "2026-12-16T14:53:16Z",
+  "battery_status_at_end": "2"
+}

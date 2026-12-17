@@ -96,5 +96,5 @@ Taken over its finished settings, run 2's comparison gives a smallest ratio of 0
 |---|---|---|---|
 | 1 | `7c114e6` | `hnsw-repro` | Complete; verdict reproduced; some hnswlib points disturbed |
 | 2 | `7bd408c` | `hnsw-repro-run2`, `hnsw-repro-run2-disturbed` | Incomplete; GloVe disturbed; no verdict |
-| 3 | the commit that adds the amendment | `hnsw-repro-run3` | To run on an otherwise idle laptop |
+| 3 | `1a7f101` | `hnsw-repro-run3`, `hnsw-repro-run3-remeasure` | Complete; verdict reproduced (smallest ratio 0.977); SIFT M 32 remeasured for outside load |
 
