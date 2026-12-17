@@ -214,6 +214,8 @@ All graphs use M = 32 and efConstruction = 200, built with 8 threads; the reason
 - **ACORN below 1/γ (D-049):** ACORN-γ and ACORN-1 are reported as the authors' code runs them. Below a selectivity of 1/γ the paper's system would pre-filter instead, which is the exact scan the report already shows.
 - **Build of the fork:** commit `c259f11` of `stanford-futuredata/ACORN`, built with `FAISS_OPT_LEVEL=avx2` against Ubuntu's OpenBLAS. The fork reads ef from the index, not from search parameters, so the benchmark sets it there.
 
+**Test-sweep scope (D-052).** On test queries, a method stops climbing the ef grid at its first point with recall@10 ≥ 0.99, and the planner stops once every query went to the exact scan. On SIFT and GloVe, the planner and hnswlib run at every level of every workload, interleaved in one process; the exact scan, both traversals, post-filtering, ACORN-γ and ACORN-1 run at levels 0.1, 0.01 and 0.001 of every workload, in a second process over the same graph. On YFCC every method runs at every bucket. Calibration runs without the 0.99 stop.
+
 **Calibrating T.** T is chosen per dataset from calibration queries only, as follows.
 
 - **Inputs.** For every workload and level, the exact scan's QPS and the expansion-2 traversal's QPS at recall 0.95, together with the mean passing count.

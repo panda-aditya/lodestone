@@ -18,6 +18,8 @@
 //         acorn-gamma, acorn-1
 //                     the ACORN authors' FAISS fork (D-045), when built with
 //                     LODESTONE_ACORN_DIR; their filter map is filled outside the timing
+//       --stop-recall R stops a method climbing ef once a point reaches recall R
+//       (D-052); the planner also stops once every query went to the exact scan.
 //       Timed passes rotate the method order (D-043). Allow sets are built
 //       before timing and shared by every method; the time to build them is
 //       reported separately per level, as allow_us.
@@ -101,6 +103,9 @@ struct Args {
     int search_cpu = -1;
     double max_pass_seconds = 60.0;  // a method stops climbing ef once a pass takes longer
     std::size_t max_queries = 0;     // per level; 0 keeps every line of the split (D-048)
+    // D-052: a method stops climbing ef once a point reaches this recall (0 = never). No
+    // reported figure needs a point beyond the first one at or above 0.99.
+    double stop_recall = 0.0;
 };
 
 Args parse(int argc, char** argv) {
@@ -138,6 +143,7 @@ Args parse(int argc, char** argv) {
         else if (flag == "--search-cpu") a.search_cpu = std::stoi(value);
         else if (flag == "--max-pass-seconds") a.max_pass_seconds = std::stod(value);
         else if (flag == "--max-queries") a.max_queries = std::stoul(value);
+        else if (flag == "--stop-recall") a.stop_recall = std::stod(value);
         else throw std::invalid_argument("unknown flag " + flag);
     }
     if (a.data.empty() || a.workload.empty()) throw std::invalid_argument("--data and --workload are required");
@@ -609,6 +615,10 @@ int run_search(const Args& a) {
                 distances = dist[mth];
                 exact_share = share[mth];
                 report(mth, ef, qps[mth], rec[mth], t0, t1);
+                // D-052: stop once the recall bar is met, and stop the planner once every
+                // query went to the exact scan, since then ef changes nothing.
+                if (a.stop_recall > 0.0 && rec[mth] >= a.stop_recall) capped.insert(mth);
+                if (mth == "planner" && share[mth] >= static_cast<double>(nq)) capped.insert(mth);
             }
         }
     }
