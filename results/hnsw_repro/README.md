@@ -10,9 +10,31 @@ Lodestone's HNSW against hnswlib v0.8.0: QPS at equal recall@10, with single-thr
 |---|---|---|---|
 | 1 | `7c114e6` | The full grid, each library timed on its own, one after the other | reproduced, with disturbed hnswlib points (below) |
 | 2 | `7bd408c`, with the parallel-build fix | SIFT and GloVe M 8 and 16; GloVe disturbed, then stopped | None; incomplete |
-| 3 | the amended protocol | The full grid, both libraries interleaved, outside load logged | Not yet run |
+| 3 | `1a7f101`, the amended protocol | The full grid, both libraries interleaved, outside load logged | **reproduced** |
 
-Run 3's verdict is the one the README will report. It needs about 3.5 hours with the laptop otherwise idle.
+Run 3's verdict is the one the README reports.
+
+## Run 3
+
+SIFT-128 (1M × 128, L2) and GloVe-100 (1.18M × 100, cosine), 10,000 queries each, efConstruction 200, 8 build threads. Both libraries ran in one process for each setting, with their timed passes interleaved (D-043). Measured on 2026-12-16 between 07:10 and 14:53 UTC, on AC power, with the Ultimate Performance power plan. Raw lines, the load log and session times are in [`run3/`](run3/); the comparison is in [`run3/summary.json`](run3/summary.json).
+
+**Verdict: reproduced.** The smallest ratio anywhere on the grid is 0.977, on SIFT M 48 at recall 0.97. The bar is 0.80. Lodestone's median ratio is above 1.0 at every setting, so at equal recall the two libraries run at about the same speed.
+
+| Dataset | M | Ratio min (at recall) | Median | Max | Levels | Build s (L / h) | Index MiB (L / h) | Outside load, CPUs |
+|---|---:|---|---:|---:|---:|---|---|---|
+| glove-100-angular | 8 | 1.000 (0.87) | 1.014 | 1.029 | 9 | 75 / 85 | 535 / 543 | 0.51 |
+| glove-100-angular | 16 | 0.994 (0.93) | 1.021 | 1.093 | 16 | 146 / 186 | 607 / 615 | 0.33 |
+| glove-100-angular | 32 | 0.993 (0.97) | 1.024 | 1.076 | 19 | 205 / 243 | 751 / 759 | 0.16 |
+| glove-100-angular | 48 | 1.071 (0.99) | 1.091 | 1.157 | 20 | 248 / 310 | 895 / 903 | 0.13 |
+| sift-128-euclidean | 8 | 0.990 (0.97) | 1.053 | 1.068 | 20 | 61 / 78 | 559 / 566 | 0.26 |
+| sift-128-euclidean | 16 | 1.035 (0.99) | 1.070 | 1.103 | 20 | 113 / 124 | 619 / 626 | 0.18 |
+| sift-128-euclidean | 32 | 1.017 (0.99) | 1.065 | 1.081 | 20 | 121 / 154 | 741 / 748 | 0.15 (remeasured) |
+| sift-128-euclidean | 48 | 0.977 (0.97) | 1.049 | 1.123 | 20 | 133 / 163 | 863 / 870 | 0.54 |
+
+- **Outside load** is the mean number of logical CPUs used by other Windows processes during the setting's searches. Over the whole run the median 5-second sample was 0.21, and 11% of samples were above 1.0.
+- **SIFT M 32** averaged more than 1.0 during its first measurement, so it was measured again, as D-043 requires. The table uses the second measurement. No setting is above the limit in the measurement used.
+- **GloVe M 8:** both libraries top out near recall 0.888 at ef 1024, so only 9 levels are compared, as in run 1.
+- **Build times** come from 8-thread builds. The order in which those threads insert varies from run to run, so builds are compared here but not hash-pinned (D-015).
 
 ## Run 1
 
