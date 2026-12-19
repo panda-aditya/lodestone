@@ -1,0 +1,182 @@
+# Filtered search: results
+
+Lodestone's filtered search measured against hnswlib v0.8.0's filter callback, the ACORN authors' code and Lodestone's own parts, on SIFT-1M and GloVe-100 with synthetic filters and on a 1M subset of YFCC with its real tags. The protocol, fixed before any test query was searched, is [`docs/FILTERED_SEARCH.md`](../../docs/FILTERED_SEARCH.md) section 5, with D-048 to D-052. Every point here is in [`registry/trials.jsonl`](../../registry/trials.jsonl).
+
+Lodestone's method is a planner. It counts the vectors that pass the query's filter. If the count is at most a threshold T, it scans them exactly; otherwise it walks the graph, expanding through neighbours of neighbours when a neighbour fails the filter (expansion depth 2, after ACORN-1). T was fitted on calibration queries for each dataset and then frozen (D-051): 50,007 on SIFT, 25,577 on GloVe and 10,002 on YFCC.
+
+## State
+
+| Run | Directory | Queries | What it measured | Registry study |
+|---|---|---|---|---|
+| Calibration | [`calib/`](calib/) | calibration split | exact scan and expansion-2 traversal at every level, to fit T | `filter-calib` |
+| Pilot | [`pilot/`](pilot/) | calibration split | all methods on SIFT `label-rand` at three levels, to time the test sweep (D-052) | `filter-pilot` |
+| Test | [`test/`](test/) | test split | every method under D-052's scope; the criteria are judged here | `filter-test`, `filter-test-remeasure` |
+
+The test run used commit `848dda9`, 1,000 test queries per cell, M 32, efConstruction 200 and single-threaded search on a pinned core, with the methods interleaved and outside load logged (D-043). It ran on AC power with the Ultimate Performance power plan between 2026-12-17 22:53 and 2026-12-19 12:33 UTC. Raw lines, the load log and session times are in [`test/`](test/); the report is [`test/summary.json`](test/summary.json).
+
+## Verdict
+
+| Criterion (section 5.7) | Result |
+|---|---|
+| 1. Coverage: the planner reaches recall@10 ≥ 0.95 at every workload and level on SIFT and GloVe | **pass**, 120 of 120 settings |
+| 2. Against stock HNSW: wherever hnswlib's callback reaches 0.95, the planner's QPS at 0.95 is at least hnswlib's | **fail** at 36 of 120 settings: 25 on SIFT, 11 on GloVe |
+| 3. Against ACORN: reported, no bar | ACORN-γ is faster than the planner at 2 of 40 SIFT and GloVe settings measured, ACORN-1 at none |
+
+## Headline
+
+Fixed in advance: SIFT-1M at selectivity s = 0.01 and 0.001 on `label-rand`, and s = 0.01 on `label-neg`. QPS is at recall@10 0.95, single-threaded, with the allow set built before timing. "End to end" adds back the time to build the query's allow set, 42–46 µs per query here.
+
+| Setting | Lodestone QPS | End to end | hnswlib QPS | Best recall, Lodestone / hnswlib |
+|---|---:|---:|---:|---|
+| `label-rand`, s = 0.01 | 996 | 952 | 548 | 1.000 / 0.996 |
+| `label-rand`, s = 0.001 | 13,070 | 8,453 | 78 | 1.000 / 0.999 |
+| `label-neg`, s = 0.01 | 828 | 792 | not reached | 1.000 / 0.896 |
+
+At s = 0.01 and below, every query in these settings goes to the exact scan, so Lodestone's recall is 1.0.
+
+## Where criterion 2 fails
+
+Each cell is Lodestone's QPS divided by hnswlib's at recall 0.95. Bold cells are below 1.0, where the criterion fails. "h < 0.95" means hnswlib never reached 0.95 on the ef grid; its best recall is in brackets. `mixed` is defined only for s ≤ 0.05.
+
+**SIFT-1M**
+
+| Workload | 0.5 | 0.2 | 0.1 | 0.05 | 0.02 | 0.01 | 0.005 | 0.002 | 0.001 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `label-rand` | **0.54** | **0.61** | **0.83** | **0.27** | **0.69** | 1.82 | 6.25 | 35 | 169 |
+| `label-pos` | **0.84** | **0.74** | **0.77** | **0.11** | **0.10** | **0.17** | **0.30** | **0.62** | 1.12 |
+| `label-neg` | h < 0.95 (0.89) | h < 0.95 (0.94) | h < 0.95 (0.88) | h < 0.95 (0.87) | h < 0.95 (0.88) | h < 0.95 (0.90) | h < 0.95 (0.93) | 1,611 | h < 0.95 (0.92) |
+| `range-rand` | **0.54** | **0.63** | **0.78** | **0.27** | **0.68** | 1.76 | 5.25 | 22 | 65 |
+| `range-pos` | **0.67** | **0.73** | **0.91** | **0.09** | **0.42** | 1.22 | 3.31 | 14 | 48 |
+| `range-neg` | 4.76 | 24 | 45 | 30 | 99 | 258 | 958 | 3,728 | 9,457 |
+| `mixed` | | | | **0.22** | **0.67** | 1.72 | 5.22 | 23 | 49 |
+
+**GloVe-100**
+
+| Workload | 0.5 | 0.2 | 0.1 | 0.05 | 0.02 | 0.01 | 0.005 | 0.002 | 0.001 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `label-rand` | **0.63** | **0.81** | **0.93** | 1.20 | 3.06 | 5.75 | 14 | 54 | 350 |
+| `label-pos` | **0.90** | **0.97** | 1.05 | 1.33 | 1.47 | 1.07 | 1.93 | 4.89 | 9.59 |
+| `label-neg` | 3.11 | 9.91 | h < 0.95 (0.79) | h < 0.95 (0.72) | h < 0.95 (0.85) | h < 0.95 (0.92) | 1,640 | 3,793 | 6,534 |
+| `range-rand` | **0.67** | **0.77** | **0.99** | 1.72 | 3.49 | 6.64 | 16 | 43 | 103 |
+| `range-pos` | **0.70** | **0.93** | 1.09 | 1.43 | 2.93 | 5.02 | 13 | 38 | 87 |
+| `range-neg` | **0.85** | 1.39 | 1.90 | 2.96 | 11 | 26 | 103 | 572 | 1,856 |
+| `mixed` | | | | 1.21 | 3.24 | 4.73 | 14 | 42 | 110 |
+
+The 36 failures fall into two groups.
+
+- **Mild filters, s ≥ 0.1 (23 settings: 12 on SIFT, 11 on GloVe; ratios 0.54 to 0.99).** Here the planner always walks the graph, and its expansion-2 walk is slower than hnswlib's, which walks the unfiltered graph and only skips failing nodes when collecting results. When most nodes pass, looking through neighbours of neighbours costs more distance computations than it saves. The gap is the walk's, not the planner's: at s = 0.1, the one mild level with ablations, Lodestone's walk alone (`traverse2` in the ablation table below) is within 10% of the planner at every setting where the criterion fails.
+- **SIFT at s = 0.002 to 0.05 with random or positively correlated filters (13 settings; ratios 0.09 to 0.69).** SIFT's threshold of 50,007 sends every query with at most about 5% of vectors passing to the exact scan. hnswlib's walk is faster there because passing vectors are common enough, or close enough to the query, that its search finds them. Lodestone's own walk would also have been faster in some of these settings: on `label-pos` at s = 0.01 its expansion-1 walk ran at 8,354 QPS against the planner's 972 and hnswlib's 5,678. T is this high because calibration rules out any threshold that would send a setting to a walk that never reaches 0.95, and on SIFT's calibration queries the walk never reached 0.95 on `range-neg` at s = 0.01, 0.02 and 0.05. One count threshold can't tell those negatively correlated queries apart from random and positively correlated ones with the same count.
+
+Where hnswlib doesn't fail outright, Lodestone's advantage comes from the exact scan at low selectivity and from the expansion-2 walk on negatively correlated filters. hnswlib never reaches 0.95 at 12 settings, all on `label-neg` (8 on SIFT, 4 on GloVe); the planner reaches it at all 12.
+
+## YFCC 1M
+
+Each row is a bucket of actual selectivity over the YFCC test queries, up to 1,000 per bucket. There are no queries above the 0.1 bucket. YFCC carries no pass bar (section 5.7).
+
+| Bucket | Passing (mean) | Lodestone QPS | hnswlib QPS | Ratio | Best recall, L / h | Build allow set, µs |
+|---|---:|---:|---:|---:|---|---:|
+| 0.00001 | 38 | 43,550 | 3.5 | 12,443 | 1.000 / 1.000 | 665 |
+| 0.0001 | 142 | 20,105 | 14 | 1,406 | 1.000 / 0.997 | 669 |
+| 0.0002 | 330 | 10,025 | 34 | 297 | 1.000 / 0.997 | 579 |
+| 0.0005 | 710 | 7,108 | 64 | 111 | 1.000 / 0.991 | 527 |
+| 0.001 | 1,459 | 3,418 | 116 | 29 | 1.000 / 0.992 | 664 |
+| 0.002 | 3,271 | 1,792 | 211 | 8.48 | 1.000 / 0.992 | 659 |
+| 0.005 | 7,234 | 803 | 300 | 2.68 | 1.000 / 0.996 | 1,057 |
+| 0.01 | 14,096 | 1,478 | 621 | 2.38 | 0.990 / 0.995 | 1,049 |
+| 0.02 | 29,842 | 2,636 | 1,025 | 2.57 | 0.990 / 0.994 | 1,339 |
+| 0.05 | 72,919 | 3,118 | 2,182 | 1.43 | 0.992 / 0.992 | 2,750 |
+| 0.1 | 143,154 | 1,293 | 142 | 9.13 | 0.994 / 0.991 | 3,635 |
+
+- Lodestone is faster than hnswlib in every bucket.
+- Building the allow set from YFCC's tags costs 0.5 to 3.6 ms per query, far more than on the synthetic sets (42 to 442 µs on SIFT). At 0.01 and above that cost is larger than the search: end to end, Lodestone's QPS at 0.05 would be about 330. hnswlib's callback read the same prebuilt allow set, so its own cost of evaluating tags isn't measured either.
+- **The 0.1 bucket was disturbed and its ratio shouldn't be read as a result.** It was measured first, right after the four YFCC indexes were built. From 07:32 to 07:53 UTC every method ran at a fraction of its later speed: hnswlib's QPS at 0.95 was 142, against 2,182 in the 0.05 bucket where half as many vectors pass, and Lodestone's QPS rose elevenfold between ef 64 and ef 96. Outside load on the Windows side was 0.13 to 0.23 CPUs then, so the protocol's check did not flag it. The cause wasn't identified. The row is kept as measured.
+
+## Ablation and ACORN
+
+QPS at recall 0.95 at the three ablation levels (D-052). "< 0.95" means the method never reached 0.95; its best recall is in brackets. `traverse1` and `traverse2` are Lodestone's walk alone at expansion depth 1 and 2; `exact` is the exact scan alone; `postfilter` is Lodestone's unfiltered search with over-fetch, then filtered.
+
+| Dataset | Workload | s | planner | hnswlib | exact | traverse1 | traverse2 | postfilter | ACORN-γ | ACORN-1 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| SIFT | `label-rand` | 0.1 | 2,990 | 3,592 | 166 | < 0.95 (0.89) | 2,949 | 1,947 | 2,041 | 729 |
+| SIFT | `label-rand` | 0.01 | 996 | 548 | 1,005 | < 0.95 (0.50) | 1,117 | 275 | < 0.95 (0.93) | 638 |
+| SIFT | `label-rand` | 0.001 | 13,070 | 78 | 12,613 | 1,415 | 146 | < 0.95 (0.39) | < 0.95 (0.01) | < 0.95 (0.33) |
+| SIFT | `label-pos` | 0.1 | 5,429 | 7,026 | 161 | 6,846 | 5,363 | 1,918 | 1,690 | 241 |
+| SIFT | `label-pos` | 0.01 | 972 | 5,678 | 974 | 8,354 | 5,626 | 273 | 3,393 | 789 |
+| SIFT | `label-pos` | 0.001 | 5,266 | 4,700 | 5,152 | 12,485 | 8,228 | 148 | < 0.95 (0.57) | < 0.95 (0.66) |
+| SIFT | `label-neg` | 0.1 | 719 | < 0.95 (0.88) | 165 | 328 | 730 | < 0.95 (0.00) | 55 | < 0.95 (0.86) |
+| SIFT | `label-neg` | 0.01 | 828 | < 0.95 (0.90) | 830 | 1,162 | 1,025 | < 0.95 (0.00) | 484 | 148 |
+| SIFT | `label-neg` | 0.001 | 5,212 | < 0.95 (0.92) | 5,318 | 3,223 | 2,567 | < 0.95 (0.00) | < 0.95 (0.95) | 791 |
+| SIFT | `range-rand` | 0.1 | 2,877 | 3,668 | 162 | < 0.95 (0.89) | 2,881 | 1,967 | 1,909 | 746 |
+| SIFT | `range-rand` | 0.01 | 970 | 551 | 950 | < 0.95 (0.50) | 1,058 | 279 | 721 | 637 |
+| SIFT | `range-rand` | 0.001 | 5,086 | 78 | 5,174 | < 0.95 (0.95) | 145 | < 0.95 (0.41) | < 0.95 (0.02) | < 0.95 (0.29) |
+| SIFT | `range-pos` | 0.1 | 3,870 | 4,260 | 160 | 3,075 | 3,847 | 1,944 | 2,331 | 469 |
+| SIFT | `range-pos` | 0.01 | 957 | 783 | 993 | < 0.95 (0.70) | 2,349 | 279 | 1,100 | 580 |
+| SIFT | `range-pos` | 0.001 | 5,091 | 106 | 5,165 | < 0.95 (0.94) | 130 | < 0.95 (0.75) | < 0.95 (0.42) | < 0.95 (0.66) |
+| SIFT | `range-neg` | 0.1 | 736 | 16 | 154 | < 0.95 (0.75) | 921 | < 0.95 (0.05) | 167 | 13 |
+| SIFT | `range-neg` | 0.01 | 981 | 3.8 | 1,046 | < 0.95 (0.71) | < 0.95 (0.93) | < 0.95 (0.02) | < 0.95 (0.35) | < 0.95 (0.32) |
+| SIFT | `range-neg` | 0.001 | 23,643 | 2.5 | 24,423 | 2,228 | 1,503 | < 0.95 (0.00) | < 0.95 (0.83) | < 0.95 (0.80) |
+| SIFT | `mixed` | 0.01 | 755 | 439 | 726 | < 0.95 (0.51) | 1,020 | 221 | 589 | 638 |
+| SIFT | `mixed` | 0.001 | 3,224 | 66 | 5,449 | < 0.95 (0.95) | 152 | < 0.95 (0.40) | < 0.95 (0.01) | < 0.95 (0.28) |
+| GloVe | `label-rand` | 0.1 | 335 | 362 | 154 | < 0.95 (0.88) | 366 | 356 | 79 | 10 |
+| GloVe | `label-rand` | 0.01 | 875 | 152 | 1,037 | < 0.95 (0.47) | 228 | 136 | < 0.95 (0.92) | 16 |
+| GloVe | `label-rand` | 0.001 | 13,743 | 39 | 14,052 | < 0.95 (0.94) | 50 | < 0.95 (0.39) | < 0.95 (0.01) | < 0.95 (0.26) |
+| GloVe | `label-pos` | 0.1 | 577 | 549 | 108 | 597 | 572 | 458 | 126 | < 0.95 (0.93) |
+| GloVe | `label-pos` | 0.01 | 838 | 779 | 894 | 1,819 | 1,609 | 168 | 402 | 50 |
+| GloVe | `label-pos` | 0.001 | 4,038 | 421 | 4,180 | 3,827 | 3,132 | 86 | < 0.95 (0.58) | < 0.95 (0.71) |
+| GloVe | `label-neg` | 0.1 | 260 | < 0.95 (0.79) | 280 | 177 | 241 | < 0.95 (0.03) | < 0.95 (0.94) | < 0.95 (0.91) |
+| GloVe | `label-neg` | 0.01 | 1,319 | < 0.95 (0.92) | 1,411 | 1,121 | 952 | < 0.95 (0.00) | 312 | < 0.95 (0.94) |
+| GloVe | `label-neg` | 0.001 | 7,188 | 1.1 | 6,458 | 3,807 | 3,180 | < 0.95 (0.00) | < 0.95 (0.71) | < 0.95 (0.87) |
+| GloVe | `range-rand` | 0.1 | 356 | 361 | 150 | < 0.95 (0.88) | 337 | 351 | 49 | 12 |
+| GloVe | `range-rand` | 0.01 | 1,028 | 155 | 839 | < 0.95 (0.47) | 180 | 136 | 28 | 15 |
+| GloVe | `range-rand` | 0.001 | 4,086 | 40 | 4,280 | < 0.95 (0.93) | 60 | < 0.95 (0.40) | < 0.95 (0.03) | < 0.95 (0.33) |
+| GloVe | `range-pos` | 0.1 | 435 | 400 | 155 | < 0.95 (0.95) | 428 | 366 | 76 | 12 |
+| GloVe | `range-pos` | 0.01 | 831 | 166 | 897 | < 0.95 (0.55) | 191 | 146 | 33 | 15 |
+| GloVe | `range-pos` | 0.001 | 4,343 | 50 | 4,654 | < 0.95 (0.93) | 60 | < 0.95 (0.52) | < 0.95 (0.11) | < 0.95 (0.43) |
+| GloVe | `range-neg` | 0.1 | 347 | 183 | 156 | 151 | 262 | < 0.95 (0.56) | 59 | < 0.95 (0.95) |
+| GloVe | `range-neg` | 0.01 | 1,302 | 50 | 1,199 | < 0.95 (0.87) | 346 | < 0.95 (0.37) | 48 | 14 |
+| GloVe | `range-neg` | 0.001 | 20,974 | 11 | 22,674 | 1,471 | 199 | < 0.95 (0.07) | < 0.95 (0.00) | < 0.95 (0.37) |
+| GloVe | `mixed` | 0.01 | 564 | 119 | 895 | < 0.95 (0.47) | 225 | 127 | 22 | 14 |
+| GloVe | `mixed` | 0.001 | 4,273 | 39 | 4,594 | < 0.95 (0.94) | 59 | < 0.95 (0.41) | < 0.95 (0.03) | < 0.95 (0.33) |
+| YFCC | `tags` | 0.1 | 1,293 | 142 | 83 | 658 | 2,394 | 1,610 | 927 | 415 |
+| YFCC | `tags` | 0.01 | 1,478 | 621 | 461 | < 0.95 (0.63) | 1,631 | 192 | 1,001 | 554 |
+| YFCC | `tags` | 0.001 | 3,418 | 116 | 3,272 | < 0.95 (0.94) | 99 | < 0.95 (0.76) | < 0.95 (0.51) | < 0.95 (0.72) |
+
+- **The two plans need each other.** The exact scan alone is slow at s = 0.1 (83 to 280 QPS) and the walk alone often misses 0.95 at s = 0.001. The planner reaches 0.95 in every setting.
+- **The planner against the plan it chose.** Where the planner sent every query to the exact scan, it did the same work as the `exact` column, but in a different process at a different time; see the measurement notes for how far the two agree.
+- **ACORN.** ACORN-γ is faster than the planner at two settings: SIFT `label-pos` at 0.01 (3,393 against 972) and SIFT `range-pos` at 0.01 (1,100 against 957). Both are positively correlated filters that the planner sends to the exact scan. ACORN-γ and ACORN-1 miss 0.95 at many settings below s = 1/γ, where the ACORN paper's own system would switch to pre-filtering (D-049).
+- **Post-filtering** fails on every negatively correlated setting, with best recall near 0, as expected: the query's unfiltered neighbours almost all fail the filter.
+
+## Index size
+
+On-disk size of each graph; for Lodestone and hnswlib this includes the vectors.
+
+| Dataset | Lodestone | hnswlib | ACORN-γ (γ 12, M_β 64) | ACORN-1 |
+|---|---:|---:|---:|---:|
+| SIFT-1M | 741 MiB | 752 MiB | 974 MiB | 931 MiB |
+| GloVe-100 | 751 MiB | 763 MiB | 1,027 MiB | 975 MiB |
+| YFCC 1M | 985 MiB | 996 MiB | 1,218 MiB | 1,175 MiB |
+
+The allow set is a bitset of N bits per query, 122 KiB at N = 1M, built before the search and freed after it.
+
+## Measurement notes
+
+- **Outside load.** The median 5-second sample of CPU used by other Windows processes was 0.18 logical CPUs over the run, and 7% of samples were above 1.0. Seven settings averaged more than 1.0 during their first measurement and were measured again, as D-043 requires: SIFT `range-neg` at 0.2 and 0.5, SIFT `mixed` at 0.005, GloVe `mixed` at 0.02 and 0.05, GloVe `range-rand` at 0.2 and YFCC at 0.0001. The report uses the second measurement. No setting is above the limit in the measurement used; the highest is GloVe `label-rand` at 0.1, at 0.95 CPUs.
+- **Spread between passes.** Each point is the median of 5 timed passes. The median ratio of a point's fastest pass to its slowest is 1.10, and 95% of points are below 2.4. A few points vary far more, mostly on the slow walks that don't reach 0.95; the YFCC 0.1 bucket above is the one case where every method in a setting was affected.
+- **Across processes.** The planner and hnswlib ran interleaved in one process; the other methods ran in a second process over the same graph (D-052). At the 35 settings where the planner sent every query to the exact scan, its QPS should equal the exact scan's. The ratio has a median of 0.98 and lies between 0.84 and 1.23, except at SIFT `mixed` at 0.001 (0.59: 3,224 against 5,449) and GloVe `mixed` at 0.01 (0.63: 564 against 895). Comparisons across the two processes carry an uncertainty of that size. The criteria compare the planner with hnswlib, inside the first process.
+- **What isn't timed.** Allow sets are built before timing and shared by every method, hnswlib's callback included (section 5.5). The headline's end-to-end column adds Lodestone's build time back.
+
+## Reproduce
+
+```bash
+cmake -S . -B ~/lodestone-build/p3-bench -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DLODESTONE_BUILD_BENCH=ON -DLODESTONE_BUILD_TESTS=OFF -DLODESTONE_ACORN_DIR=$HOME/lodestone-deps/ACORN
+cmake --build ~/lodestone-build/p3-bench
+SPLIT=test STOP_RECALL=0.99 METHODS=planner,hnswlib \
+  AB_METHODS=exact,traverse1,traverse2,postfilter,acorn-gamma,acorn-1 AB_LEVELS=0.1,0.01,0.001 \
+  THRESHOLD_SIFT=50007 THRESHOLD_GLOVE=25577 THRESHOLD_YFCC=10002 \
+  scripts/filter_sweep.sh results/filtered/test
+PYTHONPATH=python python -m lodestone.filter_eval record results/filtered/test --study filter-test
+PYTHONPATH=python python -m lodestone.filter_eval report results/filtered/test --study filter-test --out results/filtered/test/summary.json
+```
+
+The sweep needs the datasets from Phase 1, the workloads from `python -m lodestone.filter_workloads`, the YFCC subset from `python -m lodestone.yfcc`, and their ground truth, all under `$LODESTONE_DATA`; [`scripts/filter_sweep.sh`](../../scripts/filter_sweep.sh) lists the steps. ACORN is commit `c259f11` of `stanford-futuredata/ACORN`, built as section 5.6 describes. The sweep takes about 37 hours on this laptop and needs WSL2 for the Windows-side load sampler.

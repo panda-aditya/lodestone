@@ -4,7 +4,7 @@ A vector search engine in C++20 with a Python retrieval layer. It is built to an
 
 ## Status
 
-Phases 1 and 2 of 8 are complete. Phase 1 covers the build, CI, distance kernels, dataset tooling, exact search and the trial registry. Phase 2 covers the HNSW index and its comparison with hnswlib, which passed. Phase 3, filtered search, has started with its design and evaluation protocol. The plan is in [`docs/PLAN.md`](docs/PLAN.md) and every decision behind it, with its reason, in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+Phases 1 to 3 of 8 are complete. Phase 1 covers the build, CI, distance kernels, dataset tooling, exact search and the trial registry. Phase 2 covers the HNSW index and its comparison with hnswlib, which passed. Phase 3 covers filtered search and its pre-declared evaluation, which met one of its two pass criteria and failed the other. The plan is in [`docs/PLAN.md`](docs/PLAN.md) and every decision behind it, with its reason, in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## What's here
 
@@ -20,6 +20,9 @@ Phases 1 and 2 of 8 are complete. Phase 1 covers the build, CI, distance kernels
 | `HnswIndex` | HNSW graph index: insert, parallel build, search with a chosen ef, save and load. A seeded single-threaded build is byte-identical on GCC and MSVC, with its hash pinned in the tests |
 | `lodestone_bench_hnsw` | Builds Lodestone's and hnswlib's indexes from the same data and times single-threaded search with their passes interleaved; recall@10 scored from the ids each returns |
 | `scripts/hnsw_repro.sh`, `lodestone.hnsw_repro` | Run the pre-registered comparison with hnswlib, log outside CPU load, record every point in the registry and compute the verdict |
+| `FilterIndex`, filtered `HnswIndex::search` | Labels and one integer attribute per vector; a query filter of any-of labels, all-of labels and a range, combined with AND. The planner counts the passing vectors exactly and either scans them or walks the graph, expanding through neighbours of neighbours that fail the filter (after ACORN-1) |
+| `lodestone.filter_workloads`, `lodestone.yfcc` | Seeded synthetic filter workloads on SIFT and GloVe (random, positively and negatively correlated), and the 1M YFCC subset with its real tags |
+| `lodestone_bench_filter`, `scripts/filter_sweep.sh`, `lodestone.filter_eval` | Filtered ground truth, the interleaved sweep against hnswlib's filter callback and the ACORN authors' code, calibration of the planner threshold, and the verdict |
 
 ## Results so far
 
@@ -39,6 +42,25 @@ Phases 1 and 2 of 8 are complete. Phase 1 covers the build, CI, distance kernels
   - Run 2 was disturbed by other work on the laptop and gave no verdict.
 
 All three runs, with per-setting tables, are in [`results/hnsw_repro/`](results/hnsw_repro/README.md).
+
+**Filtered search: criterion 1 passed, criterion 2 failed.**
+
+- **The protocol** ([`docs/FILTERED_SEARCH.md`](docs/FILTERED_SEARCH.md) section 5, fixed before any test query was searched) judges Lodestone's planner on test queries, at 9 selectivity levels from 0.5 to 0.001 of 7 synthetic workloads on SIFT-1M and GloVe-100: 120 settings. QPS is single-threaded at recall@10 0.95, with Lodestone and hnswlib v0.8.0's filter callback interleaved in one process over the same allow set.
+- **Headline** (SIFT-1M, fixed in advance):
+
+  | Setting | Lodestone QPS | hnswlib QPS | Best recall, Lodestone / hnswlib |
+  |---|---:|---:|---|
+  | random labels, 1% pass | 996 | 548 | 1.000 / 0.996 |
+  | random labels, 0.1% pass | 13,070 | 78 | 1.000 / 0.999 |
+  | labels far from the query, 1% pass | 828 | never reaches 0.95 | 1.000 / 0.896 |
+
+  With the time to build each query's allow set added back, Lodestone's QPS in those three settings is 952, 8,453 and 792.
+- **Criterion 1, coverage: passed.** The planner reaches 0.95 at all 120 settings. hnswlib's callback misses it at 12, all with labels far from the query.
+- **Criterion 2, at least hnswlib's QPS wherever hnswlib reaches 0.95: failed at 36 of 120 settings.** In 23 of them at least 10% of vectors pass; there Lodestone's two-hop walk is 0.54–0.99 of hnswlib's speed, because looking through neighbours of neighbours costs more than it saves when most nodes pass. The other 13 are on SIFT at 0.2–5% passing with random or nearby filters, where the planner's threshold sends queries to the exact scan and hnswlib's walk is faster (0.09–0.69 of its speed). The threshold is that high because the walk missed 0.95 on SIFT's calibration queries when the passing vectors lie far from the query.
+- **YFCC 1M with its real tags** (no pass bar): Lodestone is faster than hnswlib in all 11 selectivity buckets, from 1.43× at 5% passing to over 1,000× at 0.01% passing and below.
+- **ACORN** (the authors' code, no pass bar): ACORN-γ is faster than the planner at 2 of 40 SIFT and GloVe settings measured, ACORN-1 at none. Both miss 0.95 at many settings below their design selectivity.
+
+Per-setting tables, the ablation of the planner's parts and the measurement notes are in [`results/filtered/`](results/filtered/README.md).
 
 ## Design notes
 
@@ -108,9 +130,12 @@ The files come from the ANN-benchmarks project. ann-benchmarks.com serves them s
 ## Limits
 
 - The hnswlib comparison covers single-threaded search on two datasets at one efConstruction (200). Multi-threaded search throughput isn't measured.
-- HNSW only, with no filters yet (Phase 3).
+- The filtered-search planner chooses its plan from the passing count alone. It can't tell a filter whose passing vectors lie near the query from one whose passing vectors lie far away, and it has no plan for mild filters that beats hnswlib's unfiltered walk with a callback (Phase 3's criterion 2).
+- Filtered-search QPS excludes the time to build each query's allow set, for every method. It is reported separately: 42–442 µs per query on SIFT and 0.5–3.6 ms on YFCC, where it exceeds the search time at 1% passing and above.
+- The outside-load check sees only Windows processes. A disturbance inside WSL is not caught; one YFCC bucket was affected this way and is marked in its results.
 - One machine for every measurement; results are not claimed to carry over to other hardware.
-- The distance kernels are float32 only; uint8 vectors (YFCC) are read but not yet searched.
+- The distance kernels are float32 only; YFCC's uint8 vectors are converted to float32 before indexing.
+- The YFCC result uses a 1M subset of the 10M benchmark set with its own ground truth, so it isn't comparable with published 10M results.
 
 ## Licence
 

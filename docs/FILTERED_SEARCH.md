@@ -8,6 +8,8 @@ This note is Phase 3's first step, written before any filtered-search code (PLAN
 
 The protocol in section 5 is fixed before tuning (house style: pre-declared evaluation). Changing it after a result is seen needs a new entry in `docs/DECISIONS.md` that points back here.
 
+The test results, judged against section 5.7, are in [`results/filtered/`](../results/filtered/README.md).
+
 ## 1. The problem
 
 A filtered query asks for the k nearest vectors among those that satisfy a predicate. Lodestone's predicate (D-009, extended by D-047) is:
