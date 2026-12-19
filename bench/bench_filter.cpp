@@ -7,12 +7,18 @@
 //
 //   lodestone_bench_filter search --data DIR --metric l2|cosine --workload W [--values NAME]
 //       --split calib|test [--levels 0.01,0.001] [--methods planner,traverse2,hnswlib,...]
-//       [--ef 10,16,...] [--threshold T] [--expansion 2] [--m 32] ...
+//       [--ef 10,16,...] [--threshold T] [--probe-limit K] [--navigate-rate R]
+//       [--expansion 2] [--m 32] ...
 //       Times each method on the selected lines, one JSON line per (level,
 //       method, ef). Methods:
-//         planner     Lodestone with the exact-scan threshold T
+//         planner     Lodestone's planner: exact-scan threshold T, and with
+//                     --probe-limit or --navigate-rate the probe rule of
+//                     section 4.7 (planner v2)
 //         traverse1/2 Lodestone's traversal only, expansion 1 or 2
+//         navigate    Lodestone's navigating search only (section 4.7)
 //         exact       Lodestone's exact scan only (once per level; ef unused)
+//         probe       the planner's descent and probe alone, to time them
+//                     (once per level; returns nothing, so its recall is 0)
 //         postfilter  Lodestone's unfiltered search for k' = ceil(2k / s) ids, then filtered
 //         hnswlib     hnswlib v0.8.0 with its filter callback over the same allow set
 //         acorn-gamma, acorn-1
@@ -23,6 +29,12 @@
 //       Timed passes rotate the method order (D-043). Allow sets are built
 //       before timing and shared by every method; the time to build them is
 //       reported separately per level, as allow_us.
+//       --sample-skip N passes over the first N lines of each level in the
+//       D-048 hash order before taking --max-queries, so a second test run can
+//       use lines the first never ran (D-053).
+//       --per-query FILE also writes, for the calibration replay (D-055), each
+//       query's hits and median search time for every (level, method, ef),
+//       and per level each query's passing count and probe.
 
 #include <algorithm>
 #include <atomic>
@@ -94,6 +106,10 @@ struct Args {
     std::vector<std::string> methods{"planner", "hnswlib"};
     std::vector<std::size_t> efs{10, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 2048, 4096};
     std::size_t threshold = 0;
+    double probe_limit = 0.0;    // planner v2's K; 0 = off
+    double navigate_rate = 2.0;  // planner v2's tau; above 1 = never
+    std::size_t sample_skip = 0;
+    fs::path per_query;
     int expansion = 2;
     std::uint32_t m = 32;
     std::uint32_t ef_construction = 200;
@@ -134,6 +150,10 @@ Args parse(int argc, char** argv) {
             a.efs.clear();
             for (const auto& s : split_list(value)) a.efs.push_back(std::stoul(s));
         } else if (flag == "--threshold") a.threshold = std::stoul(value);
+        else if (flag == "--probe-limit") a.probe_limit = std::stod(value);
+        else if (flag == "--navigate-rate") a.navigate_rate = std::stod(value);
+        else if (flag == "--sample-skip") a.sample_skip = std::stoul(value);
+        else if (flag == "--per-query") a.per_query = value;
         else if (flag == "--expansion") a.expansion = std::stoi(value);
         else if (flag == "--m") a.m = static_cast<std::uint32_t>(std::stoul(value));
         else if (flag == "--ef-construction") a.ef_construction = static_cast<std::uint32_t>(std::stoul(value));
@@ -333,7 +353,7 @@ int run_search(const Args& a) {
     // every workload is searched on the same graph.
     const auto wants = [&](const char* m) { return std::find(a.methods.begin(), a.methods.end(), m) != a.methods.end(); };
     const bool want_ours = wants("planner") || wants("traverse1") || wants("traverse2") || wants("exact") ||
-                           wants("postfilter");
+                           wants("postfilter") || wants("navigate") || wants("probe");
     const bool want_theirs = wants("hnswlib");
     const std::string tag = "M" + std::to_string(a.m) + "-efc" + std::to_string(a.ef_construction) + "-seed" +
                             std::to_string(a.seed);
@@ -405,7 +425,7 @@ int run_search(const Args& a) {
     }
     // D-048: at most max_queries lines per level, chosen by a fixed hash of
     // the line number so every method and every run sees the same sample.
-    if (a.max_queries > 0) {
+    if (a.max_queries > 0 || a.sample_skip > 0) {
         const auto hash = [](std::uint64_t x) {  // SplitMix64's finaliser
             x += 0x9E3779B97F4A7C15ULL;
             x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ULL;
@@ -413,17 +433,37 @@ int run_search(const Args& a) {
             return x ^ (x >> 31);
         };
         for (auto& [lv, rows] : by_level) {
-            if (rows.size() <= a.max_queries) continue;
+            if (a.sample_skip == 0 && rows.size() <= a.max_queries) continue;  // max_queries > 0 here
             std::sort(rows.begin(), rows.end(), [&](std::size_t x, std::size_t y) {
                 return std::pair{hash(x), x} < std::pair{hash(y), y};
             });
-            rows.resize(a.max_queries);
+            // D-053: a second sample starts where the first one ended.
+            rows.erase(rows.begin(), rows.begin() + static_cast<std::ptrdiff_t>(std::min(a.sample_skip, rows.size())));
+            if (a.max_queries > 0 && rows.size() > a.max_queries) rows.resize(a.max_queries);
             std::sort(rows.begin(), rows.end());
         }
     }
 
     pin_to_cpu(a.search_cpu);
     std::uint64_t checksum = 0;
+    std::ofstream pq;
+    if (!a.per_query.empty()) {
+        pq.open(a.per_query, std::ios::app);
+        if (!pq) throw std::runtime_error("cannot open " + a.per_query.string());
+    }
+    const std::string dataset = a.data.filename().string();
+    // The fields every per-query line starts with.
+    const auto pq_head = [&](const char* type, double level) {
+        std::ostringstream o;
+        o << "{\"type\":\"" << type << "\",\"dataset\":\"" << dataset << "\",\"workload\":\"" << a.workload
+          << "\",\"split\":\"" << a.split << "\",\"sample_skip\":" << a.sample_skip << ",\"level\":" << level;
+        return o.str();
+    };
+    const auto pq_list = [](std::ostringstream& o, const char* name, const auto& xs) {
+        o << ",\"" << name << "\":[";
+        for (std::size_t i = 0; i < xs.size(); ++i) o << (i ? "," : "") << xs[i];
+        o << "]";
+    };
     for (auto it = by_level.rbegin(); it != by_level.rend(); ++it) {  // least selective first
         const double level = it->first;
         const auto& rows = it->second;
@@ -447,14 +487,99 @@ int run_search(const Args& a) {
             passing_sum += static_cast<double>(found->second.count());
         }
 
+        // Per query: how many of the true neighbours could be found.
+        std::vector<std::size_t> want(nq);
+        for (std::size_t j = 0; j < nq; ++j) {
+            want[j] = std::min<std::size_t>(a.k, static_cast<std::size_t>(counts[rows[j]]));
+        }
+        if (pq.is_open()) {
+            // D-055: what the planner's rule reads, per query: the passing
+            // count and the probe, computed once outside any timing.
+            std::vector<std::size_t> passing(nq);
+            std::vector<std::size_t> probe_passing(nq);
+            std::vector<std::size_t> probe_seen(nq);
+            for (std::size_t j = 0; j < nq; ++j) {
+                passing[j] = allow[j]->count();
+                if (ours) {
+                    const auto pr = ours->probe(queries_raw.row(all_lines[rows[j]].q), *allow[j]);
+                    probe_passing[j] = pr.passing;
+                    probe_seen[j] = pr.seen;
+                }
+            }
+            std::ostringstream o;
+            o << pq_head("per_query_level", level);
+            pq_list(o, "lines", rows);
+            pq_list(o, "want", want);
+            pq_list(o, "passing", passing);
+            pq_list(o, "probe_passing", probe_passing);
+            pq_list(o, "probe_seen", probe_seen);
+            o << "}\n";
+            pq << o.str();
+        }
+
         std::vector<std::uint32_t> ids(nq * a.k);
         std::vector<std::uint32_t> got(nq);
+        std::vector<double> last_us(nq);  // per-query search time of the last pass, with --per-query
         double distances = 0;
         double exact_share = 0;
+        double navigate_share = 0;
+
+        // One query of one method; its result goes to ids/got.
+        const auto one = [&](const std::string& method, std::size_t ef, std::size_t j) {
+            const Line& l = all_lines[rows[j]];
+            const auto q = queries_raw.row(l.q);
+            std::uint32_t* out = ids.data() + j * a.k;
+            if (method == "hnswlib") {
+                got[j] = static_cast<std::uint32_t>(theirs->search_filtered(queries.row(l.q).data(), a.k, *allow[j], out));
+                return;
+            }
+            if (method == "probe") {
+                checksum += ours->probe(q, *allow[j]).passing;
+                got[j] = 0;
+                return;
+            }
+            std::vector<Neighbor> r;
+            if (method == "postfilter") {
+                const auto want_k = static_cast<std::size_t>(std::ceil(2.0 * static_cast<double>(a.k) / level));
+                const std::size_t kk = std::min(want_k, a.efs.back());
+                for (const Neighbor& nb : ours->search(q, kk, std::max(ef, kk))) {
+                    if (allow[j]->test(nb.id)) {
+                        r.push_back(nb);
+                        if (r.size() == a.k) break;
+                    }
+                }
+            } else {
+                lodestone::FilterSearchParams p;
+                if (method == "planner") {
+                    p.exact_threshold = a.threshold;
+                    p.probe_limit = a.probe_limit;
+                    p.navigate_rate = a.navigate_rate;
+                    p.expansion = a.expansion;
+                } else if (method == "traverse1") {
+                    p.expansion = 1;
+                } else if (method == "traverse2") {
+                    p.expansion = 2;
+                } else if (method == "navigate") {
+                    p.force = lodestone::FilterPlan::Navigate;
+                } else if (method == "exact") {
+                    p.exact_threshold = std::numeric_limits<std::size_t>::max();
+                } else {
+                    throw std::invalid_argument("unknown method " + method);
+                }
+                lodestone::FilterSearchStats st;
+                r = ours->search(q, a.k, ef, *allow[j], p, &st);
+                distances += static_cast<double>(st.distances);
+                exact_share += st.exact ? 1.0 : 0.0;
+                navigate_share += st.plan == lodestone::FilterPlan::Navigate ? 1.0 : 0.0;
+            }
+            got[j] = static_cast<std::uint32_t>(r.size());
+            for (std::size_t x = 0; x < r.size(); ++x) out[x] = r[x].id;
+        };
 
         const auto pass = [&](const std::string& method, std::size_t ef) {
             distances = 0;
             exact_share = 0;
+            navigate_share = 0;
             // hnswlib keeps ef on the index rather than taking it per query.
             if (method == "hnswlib") theirs->set_ef(std::max(ef, a.k));
 #if defined(LODESTONE_WITH_FAISS)
@@ -470,53 +595,24 @@ int run_search(const Args& a) {
                     const auto t = Clock::now();
                     got[j] = static_cast<std::uint32_t>(
                         f->second.search(queries.row(l.q).data(), a.k, *allow[j], ids.data() + j * a.k));
-                    searching += seconds_since(t);
+                    const double sq = seconds_since(t);
+                    searching += sq;
+                    last_us[j] = 1e6 * sq;
                 }
                 checksum += ids[0] + got[nq - 1];
                 return searching;
             }
 #endif
             const auto start = Clock::now();
-            for (std::size_t j = 0; j < nq; ++j) {
-                const Line& l = all_lines[rows[j]];
-                const auto q = queries_raw.row(l.q);
-                std::uint32_t* out = ids.data() + j * a.k;
-                if (method == "hnswlib") {
-                    got[j] = static_cast<std::uint32_t>(
-                        theirs->search_filtered(queries.row(l.q).data(), a.k, *allow[j], out));
-                    continue;
+            if (pq.is_open()) {
+                // Each query timed on its own too; the pass is still timed as a whole.
+                for (std::size_t j = 0; j < nq; ++j) {
+                    const auto t = Clock::now();
+                    one(method, ef, j);
+                    last_us[j] = 1e6 * seconds_since(t);
                 }
-                std::vector<Neighbor> r;
-                if (method == "postfilter") {
-                    const auto want = static_cast<std::size_t>(std::ceil(2.0 * static_cast<double>(a.k) / level));
-                    const std::size_t kk = std::min(want, a.efs.back());
-                    for (const Neighbor& nb : ours->search(q, kk, std::max(ef, kk))) {
-                        if (allow[j]->test(nb.id)) {
-                            r.push_back(nb);
-                            if (r.size() == a.k) break;
-                        }
-                    }
-                } else {
-                    lodestone::FilterSearchParams p;
-                    if (method == "planner") {
-                        p.exact_threshold = a.threshold;
-                        p.expansion = a.expansion;
-                    } else if (method == "traverse1") {
-                        p.expansion = 1;
-                    } else if (method == "traverse2") {
-                        p.expansion = 2;
-                    } else if (method == "exact") {
-                        p.exact_threshold = std::numeric_limits<std::size_t>::max();
-                    } else {
-                        throw std::invalid_argument("unknown method " + method);
-                    }
-                    lodestone::FilterSearchStats st;
-                    r = ours->search(q, a.k, ef, *allow[j], p, &st);
-                    distances += static_cast<double>(st.distances);
-                    exact_share += st.exact ? 1.0 : 0.0;
-                }
-                got[j] = static_cast<std::uint32_t>(r.size());
-                for (std::size_t x = 0; x < r.size(); ++x) out[x] = r[x].id;
+            } else {
+                for (std::size_t j = 0; j < nq; ++j) one(method, ef, j);
             }
             const double s = seconds_since(start);
             checksum += ids[0] + got[nq - 1];
@@ -524,60 +620,97 @@ int run_search(const Args& a) {
         };
         // Tie-aware recall against the filtered ground truth: a returned id
         // counts if it passes and is no farther than the k-th true neighbour.
+        // Also fills `hits`, per query.
+        std::vector<std::uint32_t> hits(nq);
         const auto recall = [&] {
-            std::size_t hits = 0;
+            std::size_t total_hits = 0;
             std::size_t wanted = 0;
             for (std::size_t j = 0; j < nq; ++j) {
+                hits[j] = 0;
+                wanted += want[j];
+                if (want[j] == 0) continue;
                 const std::size_t line = rows[j];
-                const std::size_t want = std::min<std::size_t>(a.k, static_cast<std::size_t>(counts[line]));
-                wanted += want;
-                if (want == 0) continue;
-                const float kth = gt_dist.row(line)[want - 1];
+                const float kth = gt_dist.row(line)[want[j] - 1];
                 const auto q = queries.row(all_lines[line].q);
                 for (std::size_t x = 0; x < got[j]; ++x) {
                     const std::uint32_t id = ids[j * a.k + x];
                     if (!allow[j]->test(id)) continue;
-                    hits += lodestone::distance(a.metric, q.data(), base.row(id).data(), dim) <= kth ? 1 : 0;
+                    hits[j] += lodestone::distance(a.metric, q.data(), base.row(id).data(), dim) <= kth ? 1 : 0;
                 }
+                total_hits += hits[j];
             }
-            return wanted == 0 ? 1.0 : static_cast<double>(hits) / static_cast<double>(wanted);
+            return wanted == 0 ? 1.0 : static_cast<double>(total_hits) / static_cast<double>(wanted);
         };
 
         // Methods whose result does not depend on ef run once per level.
         std::vector<std::string> per_ef;
         std::vector<std::string> once;
-        for (const auto& mth : a.methods) (mth == "exact" ? once : per_ef).push_back(mth);
+        for (const auto& mth : a.methods) (mth == "exact" || mth == "probe" ? once : per_ef).push_back(mth);
         std::set<std::string> capped;
 
         const auto report = [&](const std::string& method, std::size_t ef, const std::vector<double>& qps, double rec,
                                 const std::string& t0, const std::string& t1) {
+            const bool planner = method == "planner";
             std::printf(
                 "{\"type\":\"filter_search\",\"dataset\":\"%s\",\"workload\":\"%s\",\"values\":\"%s\",\"split\":\"%s\","
                 "\"level\":%g,\"method\":\"%s\",\"ef\":%zu,\"k\":%zu,\"queries\":%zu,\"passing_mean\":%.1f,"
                 "\"allow_us\":%.2f,\"recall\":%.6f,\"qps_median\":%.1f,\"qps_min\":%.1f,\"qps_max\":%.1f,"
                 "\"distances_mean\":%.1f,\"exact_share\":%.4f,\"threshold\":%zu,\"expansion\":%d,\"M\":%u,"
-                "\"ef_construction\":%u,\"repeats\":%d,\"passes\":%zu,\"search_cpu\":%d,\"utc_start\":\"%s\",\"utc_end\":\"%s\"}\n",
-                a.data.filename().string().c_str(), a.workload.c_str(), a.values.c_str(), a.split.c_str(), level,
+                "\"ef_construction\":%u,\"repeats\":%d,\"passes\":%zu,\"search_cpu\":%d,\"utc_start\":\"%s\",\"utc_end\":\"%s\"",
+                dataset.c_str(), a.workload.c_str(), a.values.c_str(), a.split.c_str(), level,
                 method.c_str(), ef, a.k, nq, passing_sum / static_cast<double>(nq),
                 1e6 * allow_seconds / static_cast<double>(nq), rec, median(qps),
                 *std::min_element(qps.begin(), qps.end()), *std::max_element(qps.begin(), qps.end()),
                 distances / static_cast<double>(nq), exact_share / static_cast<double>(nq),
-                method == "planner" ? a.threshold : 0, a.expansion, a.m, a.ef_construction, a.repeats, qps.size(),
+                planner ? a.threshold : 0, a.expansion, a.m, a.ef_construction, a.repeats, qps.size(),
                 a.search_cpu,
                 t0.c_str(), t1.c_str());
+            // Fields added with planner v2 (D-054), only where they say something, so
+            // earlier lines and their registry entries keep their exact shape.
+            if (planner && (a.probe_limit > 0.0 || a.navigate_rate <= 1.0)) {
+                std::printf(",\"probe_limit\":%g,\"navigate_rate\":%g,\"navigate_share\":%.4f", a.probe_limit,
+                            a.navigate_rate, navigate_share / static_cast<double>(nq));
+            }
+            if (a.sample_skip > 0) std::printf(",\"sample_skip\":%zu", a.sample_skip);
+            std::printf("}\n");
             std::fflush(stdout);
+        };
+        // D-055: each query's hits and its median time over the timed passes.
+        const auto report_pq = [&](const std::string& method, std::size_t ef,
+                                   const std::vector<std::vector<double>>& times) {
+            if (!pq.is_open() || times.empty()) return;
+            std::vector<double> us(nq);
+            std::vector<double> col(times.size());
+            for (std::size_t j = 0; j < nq; ++j) {
+                for (std::size_t r = 0; r < times.size(); ++r) col[r] = times[r][j];
+                us[j] = std::round(10.0 * median(col)) / 10.0;
+            }
+            std::ostringstream o;
+            o << pq_head("per_query", level) << ",\"method\":\"" << method << "\",\"ef\":" << ef;
+            pq_list(o, "hits", hits);
+            pq_list(o, "us", us);
+            o << "}\n";
+            pq << o.str();
+            pq.flush();
         };
 
         for (const auto& mth : once) {
             const std::string t0 = utc_now();
             const double warm = pass(mth, a.k);
             std::vector<double> qps;
+            std::vector<std::vector<double>> times;
             if (warm > a.max_pass_seconds) {
                 qps.push_back(static_cast<double>(nq) / warm);  // D-048: the warm-up is the measurement
+                times.push_back(last_us);
             } else {
-                for (int r = 0; r < a.repeats; ++r) qps.push_back(static_cast<double>(nq) / pass(mth, a.k));
+                for (int r = 0; r < a.repeats; ++r) {
+                    qps.push_back(static_cast<double>(nq) / pass(mth, a.k));
+                    times.push_back(last_us);
+                }
             }
-            report(mth, 0, qps, recall(), t0, utc_now());
+            const double rec = recall();
+            report(mth, 0, qps, rec, t0, utc_now());
+            report_pq(mth, 0, times);
         }
         for (const std::size_t ef : a.efs) {
             std::vector<std::string> active;
@@ -587,19 +720,25 @@ int run_search(const Args& a) {
             if (active.empty()) break;
             const std::string t0 = utc_now();
             std::map<std::string, std::vector<double>> qps;
+            std::map<std::string, std::vector<std::vector<double>>> times;
             std::map<std::string, double> rec;
+            std::map<std::string, std::vector<std::uint32_t>> per_hits;
             std::map<std::string, double> dist;
             std::map<std::string, double> share;
+            std::map<std::string, double> nav;
             for (const auto& mth : active) {  // warm-up, also gives recall and counters
                 const double s = pass(mth, ef);
                 rec[mth] = recall();
+                per_hits[mth] = hits;
                 dist[mth] = distances;
                 share[mth] = exact_share;
+                nav[mth] = navigate_share;
                 if (s > a.max_pass_seconds) {
                     // D-048: the warm-up pass is this point's only measurement,
                     // and the method climbs no further.
                     capped.insert(mth);
                     qps[mth].push_back(static_cast<double>(nq) / s);
+                    times[mth].push_back(last_us);
                 }
             }
             for (int r = 0; r < a.repeats; ++r) {
@@ -608,13 +747,17 @@ int run_search(const Args& a) {
                     const auto& mth = active[(x + static_cast<std::size_t>(r)) % active.size()];
                     if (capped.count(mth) != 0) continue;
                     qps[mth].push_back(static_cast<double>(nq) / pass(mth, ef));
+                    times[mth].push_back(last_us);
                 }
             }
             const std::string t1 = utc_now();
             for (const auto& mth : active) {
                 distances = dist[mth];
                 exact_share = share[mth];
+                navigate_share = nav[mth];
+                hits = per_hits[mth];
                 report(mth, ef, qps[mth], rec[mth], t0, t1);
+                report_pq(mth, ef, times[mth]);
                 // D-052: stop once the recall bar is met, and stop the planner once every
                 // query went to the exact scan, since then ef changes nothing.
                 if (a.stop_recall > 0.0 && rec[mth] >= a.stop_recall) capped.insert(mth);

@@ -6,6 +6,15 @@
 #       AB_METHODS=exact,traverse1,traverse2,postfilter,acorn-gamma,acorn-1 AB_LEVELS=0.1,0.01,0.001 \
 #       THRESHOLD_SIFT=... THRESHOLD_GLOVE=... THRESHOLD_YFCC=... scripts/filter_sweep.sh OUT_DIR
 #
+# Planner v2 (D-053 to D-055):
+#   SPLIT=calib STOP_RECALL=0.99 METHODS=exact,probe,traverse2,navigate PER_QUERY=1 \
+#       MAX_QUERIES=500 REPEATS=3 MAX_PASS_SECONDS=15 scripts/filter_sweep.sh OUT_DIR
+#   SPLIT=test SAMPLE_SKIP=1000 STOP_RECALL=0.99 METHODS=planner,hnswlib \
+#       THRESHOLD_SIFT=... PROBE_LIMIT_SIFT=... NAVIGATE_RATE_SIFT=... (and GLOVE, YFCC) \
+#       scripts/filter_sweep.sh OUT_DIR
+# PER_QUERY=1 also writes OUT_DIR/perquery/DATASET.jsonl.gz, the per-query
+# lines the calibration replay reads.
+#
 # D-052: on SIFT and GloVe, METHODS run at every level and AB_METHODS only at
 # AB_LEVELS; on YFCC every method runs at every level.
 #
@@ -39,7 +48,11 @@ EF_CONSTRUCTION=200
 EFS=10,16,24,32,48,64,96,128,192,256,384,512,768,1024,2048,4096
 BUILD_CPUS=0,2,4,6,8,10,12,14   # one logical CPU per physical core
 SEARCH_CPU=2
-REPEATS=5
+REPEATS=${REPEATS:-5}
+MAX_QUERIES=${MAX_QUERIES:-1000}       # D-048
+MAX_PASS_SECONDS=${MAX_PASS_SECONDS:-60}
+SAMPLE_SKIP=${SAMPLE_SKIP:-0}         # D-053: 1000 for the second test sample
+PER_QUERY=${PER_QUERY:-0}             # D-055: 1 for the replay's calibration run
 STOP_RECALL=${STOP_RECALL:-0}   # D-052: 0.99 on the test split, 0 (off) for calibration
 AB_METHODS=${AB_METHODS:-}      # D-052: methods measured only at AB_LEVELS on SIFT and GloVe
 AB_LEVELS=${AB_LEVELS:-}
@@ -63,6 +76,21 @@ threshold_of() {
         sift-128-euclidean) echo "${THRESHOLD_SIFT:-0}" ;;
         glove-100-angular) echo "${THRESHOLD_GLOVE:-0}" ;;
         yfcc-1m) echo "${THRESHOLD_YFCC:-0}" ;;
+    esac
+}
+# Planner v2's K and tau (D-054); the defaults leave the probe off.
+probe_limit_of() {
+    case "$1" in
+        sift-128-euclidean) echo "${PROBE_LIMIT_SIFT:-0}" ;;
+        glove-100-angular) echo "${PROBE_LIMIT_GLOVE:-0}" ;;
+        yfcc-1m) echo "${PROBE_LIMIT_YFCC:-0}" ;;
+    esac
+}
+navigate_rate_of() {
+    case "$1" in
+        sift-128-euclidean) echo "${NAVIGATE_RATE_SIFT:-2}" ;;
+        glove-100-angular) echo "${NAVIGATE_RATE_GLOVE:-2}" ;;
+        yfcc-1m) echo "${NAVIGATE_RATE_YFCC:-2}" ;;
     esac
 }
 values_of() {
@@ -101,6 +129,16 @@ cat > "$OUT/meta.json" <<JSON
   "threshold_sift": $(threshold_of sift-128-euclidean),
   "threshold_glove": $(threshold_of glove-100-angular),
   "threshold_yfcc": $(threshold_of yfcc-1m),
+  "probe_limit_sift": $(probe_limit_of sift-128-euclidean),
+  "probe_limit_glove": $(probe_limit_of glove-100-angular),
+  "probe_limit_yfcc": $(probe_limit_of yfcc-1m),
+  "navigate_rate_sift": $(navigate_rate_of sift-128-euclidean),
+  "navigate_rate_glove": $(navigate_rate_of glove-100-angular),
+  "navigate_rate_yfcc": $(navigate_rate_of yfcc-1m),
+  "max_queries": $MAX_QUERIES,
+  "max_pass_seconds": $MAX_PASS_SECONDS,
+  "sample_skip": $SAMPLE_SKIP,
+  "per_query": $PER_QUERY,
   "m": $M,
   "ef_construction": $EF_CONSTRUCTION,
   "efs": [$EFS],
@@ -125,20 +163,28 @@ fi
 
 measure() {  # measure DATASET WORKLOAD OUTFILE METHODS [LEVELS]
     local name=$1 w=$2 out=$3 methods=$4 level=${5:-}
+    local pq=()
+    if [[ "$PER_QUERY" == 1 ]]; then
+        mkdir -p "$(dirname "$out")/perquery"
+        pq=(--per-query "$(dirname "$out")/perquery/$name.jsonl")
+    fi
     echo "$(date -u +%H:%M:%S) $name $w $methods ${level:-all levels}" >&2
     # shellcheck disable=SC2046  # values_of expands to a flag and its value
     taskset -c "$BUILD_CPUS" "$BENCH" search --data "$DATA/$name" --metric "$(metric_of "$name")" \
         --workload "$w" $(values_of "$w") --k 10 --split "$SPLIT" --calib "$(calib_of "$name")" \
         ${level:+--levels "$level"} --methods "$methods" --ef "$EFS" \
-        --threshold "$(threshold_of "$name")" --expansion 2 \
+        --threshold "$(threshold_of "$name")" --probe-limit "$(probe_limit_of "$name")" \
+        --navigate-rate "$(navigate_rate_of "$name")" --expansion 2 \
         --m "$M" --ef-construction "$EF_CONSTRUCTION" --seed 0 --build-threads 8 \
-        --repeats "$REPEATS" --search-cpu "$SEARCH_CPU" --max-pass-seconds 60 --max-queries 1000 --stop-recall "$STOP_RECALL" >> "$out"
+        --repeats "$REPEATS" --search-cpu "$SEARCH_CPU" --max-pass-seconds "$MAX_PASS_SECONDS" \
+        --max-queries "$MAX_QUERIES" --sample-skip "$SAMPLE_SKIP" --stop-recall "$STOP_RECALL" "${pq[@]}" >> "$out"
 }
 
 for name in sift-128-euclidean glove-100-angular yfcc-1m; do
     [[ " ${DATASETS:-$name} " == *" $name "* ]] || continue
     out="$OUT/$name.jsonl"
     : > "$out"
+    rm -f "$OUT/perquery/$name.jsonl"
     for w in $(workloads_of "$name"); do
         [[ " ${WORKLOADS:-$w} " == *" $w "* ]] || continue
         if [[ "$name" == yfcc-1m || -z "$AB_METHODS" ]]; then
@@ -169,6 +215,12 @@ if [[ -n "$SAMPLER" ]]; then
     wait "$SAMPLER" || true
     rm -f "$STOP"
 fi
+
+# The per-query lines are large; they are kept compressed (-n: no name or time
+# in the header, so the same lines give the same bytes).
+for f in "$OUT"/perquery/*.jsonl "$OUT"/remeasure/perquery/*.jsonl; do
+    [[ -f "$f" ]] && gzip -9 -n -f "$f"
+done
 
 python3 - "$OUT/meta.json" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(power)" <<'PY'
 import json, sys
