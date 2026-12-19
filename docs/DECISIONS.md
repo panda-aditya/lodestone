@@ -399,3 +399,18 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
   2. **Replay.** `python -m lodestone.filter_replay` replays every (T, K, τ) on the grid T ∈ {0, 1k, 2k, 5k, 10k, 20k, 50k, 100k}, K ∈ {0, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000}, τ ∈ {0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9, 2}: each query takes its plan's hits and time at each ef, plus the probe's time when it probes. A plan that stopped climbing keeps its last point.
   3. **Choice.** Section 5.6's rule, per dataset: a candidate under which any calibration cell misses recall 0.95 is ruled out; the largest summed log QPS at 0.95 wins; ties go to the smaller T, then K, then the larger τ. All 832 candidates per dataset are recorded in the registry (study `filter-calib2-replay`) before the choice is used, and the parameters are then frozen in a new entry here.
 - **Reason:** Measuring the planner itself at each of 832 settings would take weeks; replaying per-query measurements gives each setting's recall and time from one run. The replay is slightly pessimistic about the probe (it pays the descent twice) and slightly optimistic past a plan's last measured ef; neither matters for the criteria, which are judged on v2 measured for real on test queries.
+
+### D-056: Planner v2's parameters, frozen before the second test run
+- **Date:** 2026-12-20
+- **Question:** What did the replay of D-055 choose, and is anything changed before v2 meets test queries?
+- **Answer:** The rule's output, unchanged:
+
+  | Dataset | T | K | τ | Score (summed log QPS at 0.95) | Count-only best (K = 0, τ = 2) |
+  |---|---:|---:|---:|---:|---:|
+  | SIFT-1M | 2,000 | 200 | 0.1 | 475.6 | 454.9 at T = 50,000 |
+  | GloVe-100 | 5,000 | 1,000 | 0.3 | 421.1 | 417.8 at T = 50,000 |
+  | YFCC 1M | 1,000 | 50 | 0.5 | 94.5 | 94.1 at T = 10,000 |
+
+  On SIFT, 384 of the 832 candidates miss recall 0.95 somewhere and are ruled out; on GloVe and YFCC, none. The second test run uses these values (`THRESHOLD_*`, `PROBE_LIMIT_*`, `NAVIGATE_RATE_*` in `scripts/filter_sweep.sh`). Per-cell results are in `results/filtered/calib2/replay.json`.
+- **Forecast, written before the test run:** hnswlib was not measured on calibration queries, so the only comparison available is rough: v2's replayed QPS at 0.95 on calibration queries against hnswlib's on the first test run's queries, timed per query against per pass. By that comparison v2 trails hnswlib at 4 GloVe and 18 SIFT settings, against v1's 11 and 25, and none on YFCC. Most of these are settings where 10% or more pass and v2 navigates nearly every query, at 0.75 to 0.96 of hnswlib's QPS: navigate is hnswlib's algorithm, and the probe and the count cost a few percent on top. The forecast changes nothing; the verdict is the test run's.
+- **Reason:** D-055 fixed the choice before the calibration run; changing the parameters now would make the rule meaningless. Writing the forecast down first keeps the test run a check on it rather than a surprise to explain afterwards.
