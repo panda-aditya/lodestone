@@ -28,7 +28,9 @@ def level_line(workload: str, level: float, passing: list[int], probe: list[int]
     }
 
 
-def pq_line(workload: str, level: float, method: str, ef: int, hits: list[int], us: list[float]):
+def pq_line(
+    workload: str, level: float, method: str, ef: int, hits: list[int], us: list[float]
+) -> dict[str, Any]:
     return {
         "type": "per_query",
         "dataset": "sift-128-euclidean",
