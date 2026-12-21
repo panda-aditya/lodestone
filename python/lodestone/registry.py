@@ -61,7 +61,17 @@ def code_version(repo: Path = REPO_ROOT) -> str:
         [*git, "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True
     ).stdout.strip()
     dirty = subprocess.run(
-        [*git, "status", "--porcelain", "--untracked-files=no"],
+        # The registry's own file is left out: a run that records several trials
+        # would otherwise mark every one after the first as dirty (D-068).
+        [
+            *git,
+            "status",
+            "--porcelain",
+            "--untracked-files=no",
+            "--",
+            ".",
+            ":(exclude)registry/trials.jsonl",
+        ],
         cwd=repo,
         capture_output=True,
         text=True,
