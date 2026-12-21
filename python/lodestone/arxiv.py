@@ -282,9 +282,7 @@ def workloads(seed: int = WORKLOAD_SEED) -> dict[str, Any]:
     for q in range(QUERIES):
         p = int(primary[q])
         if p >= 0 and counts[p] >= MIN_CATEGORY:
-            lines["cat-own"].append(
-                {"q": q, "level": bucket(counts[p] / BASE), "any_of": [p]}
-            )
+            lines["cat-own"].append({"q": q, "level": bucket(counts[p] / BASE), "any_of": [p]})
         c = int(rng.choice(drawable))
         lines["cat-rand"].append({"q": q, "level": bucket(counts[c] / BASE), "any_of": [c]})
         own_rank = int(np.searchsorted(order, qdays[q]))
