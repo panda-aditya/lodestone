@@ -184,3 +184,20 @@ TEST(Pq, RefusesBadArguments) {
 }
 
 }  // namespace
+
+namespace {
+
+// Codebooks and codes are a pure function of the vectors and the seed, so the
+// same inputs give the same bytes on GCC and MSVC, as the graph build does.
+TEST(Pq, CodebooksAndCodesHashIsPinned) {
+    std::uint64_t s = 11;
+    const auto base = lodestone::test::portable_matrix(s, 2000, 16);
+    const auto index = build(base, Metric::L2);
+    const auto pq = ProductQuantizer::train(index, {.m = 4, .iterations = 8, .train_size = 1500, .seed = 3}, 2);
+    lodestone::test::Fnv1a h;
+    for (const float c : pq.centroids()) h.add(c);
+    for (const std::uint8_t c : pq.encode(index, 3)) h.add(static_cast<std::uint32_t>(c));
+    EXPECT_EQ(h.value, 0xdc55986c8483f5e7ULL) << std::hex << "0x" << h.value;
+}
+
+}  // namespace
