@@ -3,6 +3,7 @@
 Usage (in WSL2, after ``lodestone.embed`` for the tag)::
 
     python -m lodestone.e2e filtered trec-covid --tag base
+    python -m lodestone.e2e pq trec-covid --tag base
     python -m lodestone.e2e report --tag base
 
 ``lodestone.retrieval`` already measures nDCG@10 and recall@100 against the engine's
@@ -16,6 +17,9 @@ exact filtered search (brute force over the allowed documents):
 * ``traverse``: the two-hop ACORN-style walk on its own.
 
 Queries with no allowed relevant document are dropped at that selectivity.
+
+``pq`` measures product quantization the same way (D-069): the graph of D-061 searched
+on codes at ef 256, with and without an exact re-rank of the beam, against exact search.
 """
 
 from __future__ import annotations
@@ -42,6 +46,12 @@ FILTER_SEED = 20261222
 # D-066: planner v2's parameters for the BEIR loop, fixed before measurement.
 PLANNER = {"exact_threshold": 2000, "probe_limit": 200.0, "navigate_rate": 0.3}
 METHODS = ("planner", "navigate", "traverse")
+# D-069: sub-quantizers for 768-d embeddings (16, 8 and 4 dimensions each), and re-rank
+# depths: none, or the whole beam.
+PQ_M = (48, 96, 192)
+PQ_RERANK = (0, EF_JUDGED)
+PQ_TRAIN = 100_000
+PQ_ITERATIONS = 25
 
 
 def allowed_set(n: int, s: float, seed: int) -> npt.NDArray[np.uint32]:
@@ -183,6 +193,148 @@ def filtered(name: str, tag: str, threads: int) -> dict[str, Any]:
     return result
 
 
+def load_tag(name: str, tag: str) -> tuple[Any, Any, dict[str, int], Any, dict[str, Any]]:
+    data = beir.load(name)
+    folder = data_dir() / "beir" / name / tag
+    corpus = np.asarray(read_bin(folder / "corpus.fbin"), dtype=np.float32)
+    qids_all = (folder / "queries.txt").read_text(encoding="utf-8").split()
+    queries = np.asarray(read_bin(folder / "queries.fbin"), dtype=np.float32)
+    info = json.loads((folder / "info.json").read_text(encoding="utf-8"))
+    return data, corpus, {q: i for i, q in enumerate(qids_all)}, queries, info
+
+
+def pq(name: str, tag: str, threads: int) -> dict[str, Any]:
+    from lodestone import _core
+
+    data, corpus, row_of, all_queries, info = load_tag(name, tag)
+    qrels = data.qrels[SPLIT]
+    qids = [q for q in metrics.scored_queries(qrels) if q in row_of]
+    queries = all_queries[[row_of[q] for q in qids]]
+    index = _core.HnswIndex(
+        corpus.shape[1],
+        _core.Metric.COSINE,
+        M=M,
+        ef_construction=EF_CONSTRUCTION,
+        seed=SEED,
+        capacity=corpus.shape[0],
+    )
+    index.add(corpus, threads=1)
+    exact_ids, _ = _core.exact_knn(corpus, queries, _core.Metric.COSINE, DEPTH, threads)
+    exact_rank = rankings(exact_ids, data.doc_ids, qids)
+    _, ex_nd = metrics.per_query(exact_rank, qrels, "ndcg", 10)
+    _, ex_rc = metrics.per_query(exact_rank, qrels, "recall", DEPTH)
+    reg = Registry()
+    rows: list[dict[str, Any]] = []
+    for m in PQ_M:
+        quantizer = _core.ProductQuantizer.train(
+            index, m=m, iterations=PQ_ITERATIONS, train_size=PQ_TRAIN, seed=SEED, threads=threads
+        )
+        pqi = _core.PqIndex(index, quantizer, threads=threads)
+        for rerank in PQ_RERANK:
+            ids, _ = pqi.search(queries, DEPTH, EF_JUDGED, rerank, threads=threads)
+            rank = rankings(ids, data.doc_ids, qids)
+            _, nd = metrics.per_query(rank, qrels, "ndcg", 10)
+            _, rc = metrics.per_query(rank, qrels, "recall", DEPTH)
+            overlap = float(
+                np.mean(
+                    [
+                        len(set(a.tolist()) & set(b.tolist())) / DEPTH
+                        for a, b in zip(exact_ids, ids, strict=True)
+                    ]
+                )
+            )
+            cmp_nd = metrics.paired_bootstrap(ex_nd, nd, seed=SEED)
+            cmp_rc = metrics.paired_bootstrap(ex_rc, rc, seed=SEED)
+            reg.record_run(
+                f"e2e-pq-{tag}-{name}-m{m}-r{rerank}",
+                {
+                    "study": f"e2e-pq-{tag}",
+                    "dataset": name,
+                    "split": SPLIT,
+                    "m": m,
+                    "rerank": rerank,
+                    "ef": EF_JUDGED,
+                    "M": M,
+                    "ef_construction": EF_CONSTRUCTION,
+                    "pq_train": PQ_TRAIN,
+                    "pq_iterations": PQ_ITERATIONS,
+                    "embeddings_sha256": info["sha256"]["corpus.fbin"],
+                },
+                {
+                    "ann_recall@100": overlap,
+                    "ndcg@10": cmp_nd["mean_b"],
+                    "recall@100": cmp_rc["mean_b"],
+                    "delta_ndcg@10": cmp_nd["delta"],
+                    "delta_recall@100": cmp_rc["delta"],
+                    "search_bytes_per_doc": pqi.search_bytes / corpus.shape[0],
+                },
+                code_version(),
+            )
+            row = {
+                "m": m,
+                "rerank": rerank,
+                "ann_recall@100": overlap,
+                "search_bytes_per_doc": pqi.search_bytes / corpus.shape[0],
+                "ndcg@10": cmp_nd,
+                "recall@100": cmp_rc,
+            }
+            rows.append(row)
+            print(
+                json.dumps(
+                    {
+                        "m": m,
+                        "rerank": rerank,
+                        "ann_recall@100": round(overlap, 4),
+                        "delta_ndcg@10": round(cmp_nd["delta"], 4),
+                        "ci": [round(cmp_nd["ci_low"], 4), round(cmp_nd["ci_high"], 4)],
+                    }
+                ),
+                flush=True,
+            )
+    result = {
+        "dataset": name,
+        "tag": tag,
+        "split": SPLIT,
+        "ef": EF_JUDGED,
+        "queries": len(qids),
+        "exact": {"ndcg@10": float(ex_nd.mean()), "recall@100": float(ex_rc.mean())},
+        "full_index_bytes_per_doc": index.memory_bytes() / corpus.shape[0],
+        "rows": rows,
+        "code_version": code_version(),
+    }
+    out = RESULTS / tag
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"{name}-pq.json").write_text(
+        json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    return result
+
+
+def report_pq(tag: str) -> str:
+    lines = [
+        "| Dataset | m | Re-rank | Bytes/doc searched | ANN recall@100 "
+        "| nDCG@10 Δ vs exact [95% CI] |",
+        "|---|---:|---:|---:|---:|---|",
+    ]
+    for name in beir.NAMES:
+        path = RESULTS / tag / f"{name}-pq.json"
+        if not path.exists():
+            continue
+        r = json.loads(path.read_text(encoding="utf-8"))
+        lines.append(
+            f"| {name} | full | - | {r['full_index_bytes_per_doc']:.0f} | 1.0000 (exact) | "
+            f"{r['exact']['ndcg@10']:.4f} |"
+        )
+        for row in r["rows"]:
+            c = row["ndcg@10"]
+            lines.append(
+                f"| {name} | {row['m']} | {row['rerank'] or 'none'} | "
+                f"{row['search_bytes_per_doc']:.0f} | {row['ann_recall@100']:.4f} | "
+                f"{c['delta']:+.4f} [{c['ci_low']:+.4f}, {c['ci_high']:+.4f}] |"
+            )
+    return "\n".join(lines)
+
+
 def report(tag: str) -> str:
     lines = [
         "| Dataset | Selectivity | Queries | Exact nDCG@10 | Planner Δ | Navigate Δ | Traverse Δ |",
@@ -214,13 +366,21 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("name", choices=beir.NAMES)
     f.add_argument("--tag", default="base")
     f.add_argument("--threads", type=int, default=0)
+    q = sub.add_parser("pq")
+    q.add_argument("name", choices=beir.NAMES)
+    q.add_argument("--tag", default="base")
+    q.add_argument("--threads", type=int, default=0)
     p = sub.add_parser("report")
     p.add_argument("--tag", default="base")
     args = parser.parse_args(argv)
     if args.command == "filtered":
         filtered(args.name, args.tag, args.threads)
+    elif args.command == "pq":
+        pq(args.name, args.tag, args.threads)
     else:
         print(report(args.tag))
+        print()
+        print(report_pq(args.tag))
     return 0
 
 
