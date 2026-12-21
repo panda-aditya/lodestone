@@ -27,6 +27,10 @@ ml = [
     "sentence-transformers>=5.0",
     "torch>=2.9",
 ]
+# The PQ comparison's baseline (Phase 6, D-067): `uv sync --group bench`.
+bench = [
+    "faiss-cpu>=1.16",
+]
 
 [build-system]
 requires = ["scikit-build-core>=0.11", "pybind11>=3.0"]
