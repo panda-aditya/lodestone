@@ -208,6 +208,11 @@ def dev_score(model: Any, sp: dict[str, Split]) -> dict[str, float]:
     return scores
 
 
+def to_device(value: Any) -> Any:
+    """Tensors to the GPU; the tokenizer's other fields (such as text keys) as they are."""
+    return value.to("cuda") if hasattr(value, "to") else value
+
+
 def load_model(path: Path) -> Any:
     from sentence_transformers import SentenceTransformer
 
@@ -268,7 +273,7 @@ def train(
                     negs.append(docs_of[rng.choice(pool)])
                 columns.append(negs)
             features = [
-                {k: v.to("cuda") for k, v in model.tokenize(col).items()} for col in columns
+                {k: to_device(v) for k, v in model.tokenize(col).items()} for col in columns
             ]
             opt.zero_grad(set_to_none=True)
             with torch.autocast("cuda", dtype=torch.bfloat16):
