@@ -1,0 +1,183 @@
+{
+  "dataset": "scifact",
+  "tag": "base",
+  "split": "test",
+  "queries": 300,
+  "documents": 5183,
+  "embedding": {
+    "model_dir": "/home/aditya/lodestone-data/models/bge-base-en-v1.5",
+    "fp16": true,
+    "max_tokens": 512,
+    "sha256": {
+      "corpus.fbin": "89ca60000966c84f229858993fe062a0649c307c7359a56f8365f5467a893ee6",
+      "queries.fbin": "3a94b47e8c115e6ca38dbb80609ab861478ca57b55fb8b8f996e41daacc37b6d"
+    }
+  },
+  "exact": {
+    "ndcg@10": 0.7416215220734408,
+    "recall@100": 0.9666666666666667,
+    "seconds": 0.154
+  },
+  "index": {
+    "M": 32,
+    "ef_construction": 200,
+    "seed": 0,
+    "build_seconds": 1.6,
+    "memory_bytes": 17298831
+  },
+  "settings": [
+    {
+      "ef": 100,
+      "ann_recall@100": 0.9823333333333333,
+      "seconds": 0.023,
+      "ndcg@10": {
+        "mean_a": 0.7416215220734408,
+        "mean_b": 0.7416215220734408,
+        "delta": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "queries": 300.0
+      },
+      "recall@100": {
+        "mean_a": 0.9666666666666667,
+        "mean_b": 0.9666666666666667,
+        "delta": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "queries": 300.0
+      }
+    },
+    {
+      "ef": 128,
+      "ann_recall@100": 0.9904666666666666,
+      "seconds": 0.026,
+      "ndcg@10": {
+        "mean_a": 0.7416215220734408,
+        "mean_b": 0.7416215220734408,
+        "delta": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "queries": 300.0
+      },
+      "recall@100": {
+        "mean_a": 0.9666666666666667,
+        "mean_b": 0.9666666666666667,
+        "delta": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "queries": 300.0
+      }
+    },
+    {
+      "ef": 160,
+      "ann_recall@100": 0.9951333333333332,
+      "seconds": 0.034,
+      "ndcg@10": {
+        "mean_a": 0.7416215220734408,
+        "mean_b": 0.7416215220734408,
+        "delta": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "queries": 300.0
+      },
+      "recall@100": {
+        "mean_a": 0.9666666666666667,
+        "mean_b": 0.9666666666666667,
+        "delta": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "queries": 300.0
+      }
+    },
+    {
+      "ef": 200,
+      "ann_recall@100": 0.9977666666666668,
+      "seconds": 0.073,
+      "ndcg@10": {
+        "mean_a": 0.7416215220734408,
+        "mean_b": 0.7416215220734408,
+        "delta": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "queries": 300.0
+      },
+      "recall@100": {
+        "mean_a": 0.9666666666666667,
+        "mean_b": 0.9666666666666667,
+        "delta": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "queries": 300.0
+      }
+    },
+    {
+      "ef": 256,
+      "ann_recall@100": 0.9987999999999999,
+      "seconds": 0.052,
+      "ndcg@10": {
+        "mean_a": 0.7416215220734408,
+        "mean_b": 0.7416215220734408,
+        "delta": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "queries": 300.0
+      },
+      "recall@100": {
+        "mean_a": 0.9666666666666667,
+        "mean_b": 0.9666666666666667,
+        "delta": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "queries": 300.0
+      }
+    },
+    {
+      "ef": 400,
+      "ann_recall@100": 0.9997,
+      "seconds": 0.047,
+      "ndcg@10": {
+        "mean_a": 0.7416215220734408,
+        "mean_b": 0.7416215220734408,
+        "delta": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "queries": 300.0
+      },
+      "recall@100": {
+        "mean_a": 0.9666666666666667,
+        "mean_b": 0.9666666666666667,
+        "delta": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "queries": 300.0
+      }
+    },
+    {
+      "ef": 512,
+      "ann_recall@100": 0.9998666666666668,
+      "seconds": 0.047,
+      "ndcg@10": {
+        "mean_a": 0.7416215220734408,
+        "mean_b": 0.7416215220734408,
+        "delta": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "queries": 300.0
+      },
+      "recall@100": {
+        "mean_a": 0.9666666666666667,
+        "mean_b": 0.9666666666666667,
+        "delta": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "queries": 300.0
+      }
+    }
+  ],
+  "criterion": {
+    "ef": 256,
+    "tolerance": 0.005,
+    "pass": true
+  },
+  "code_version": "513e01c909ab264c49da5a176b75e22aead7707e-dirty"
+}

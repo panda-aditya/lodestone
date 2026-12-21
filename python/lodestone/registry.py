@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -39,12 +40,28 @@ def config_hash(config: Mapping[str, Any]) -> str:
 
 
 def code_version(repo: Path = REPO_ROOT) -> str:
-    """The commit the code ran at, with ``-dirty`` if the working tree had changes."""
+    """The commit the code ran at, with ``-dirty`` if the working tree had changes.
+
+    ``LODESTONE_GIT_DIR`` names the git directory explicitly, for a checkout whose
+    ``.git`` pointer git cannot follow, such as a Windows worktree read from WSL2. It
+    applies to this repository only, never to another one passed as `repo`.
+    """
+    git = ["git"]
+    git_dir = os.environ.get("LODESTONE_GIT_DIR")
+    if git_dir and repo.resolve() == REPO_ROOT.resolve():
+        git += [
+            f"--git-dir={git_dir}",
+            f"--work-tree={repo}",
+            "-c",
+            "core.filemode=false",
+            "-c",
+            "core.autocrlf=true",
+        ]
     sha = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True
+        [*git, "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True
     ).stdout.strip()
     dirty = subprocess.run(
-        ["git", "status", "--porcelain", "--untracked-files=no"],
+        [*git, "status", "--porcelain", "--untracked-files=no"],
         cwd=repo,
         capture_output=True,
         text=True,

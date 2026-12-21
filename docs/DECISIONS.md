@@ -451,3 +451,39 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
 - **Question:** Which arXiv source, which papers, and what are the queries?
 - **Answer:** The arXiv metadata snapshot as mirrored on Hugging Face at `librarian-bots/arxiv-metadata-snapshot`, revision `c428226` (11 Parquet files, 2.7 GB, pinned by SHA-256). arXiv releases its metadata, abstracts included, under CC0. Every paper with a title, an abstract, at least one category and a parseable first-version date is ranked by the first 8 bytes of BLAKE2b of its arXiv id; the first 1,000,000 are the base and the next 10,000 the queries. A base vector embeds `title + " " + abstract`; a query embeds another paper's title, with the query instruction (D-060), so queries never appear in the base. Each base paper's labels are its arXiv categories (all of them, not only the primary one), and its value is the date of its first version in days since 1970-01-01. The exact top 100 by cosine similarity is the ground truth.
 - **Reason:** The official route (OAI-PMH harvesting) takes hours and returns the same CC0 records; a pinned, hashed mirror makes the set reproducible from one download. Hash order gives a sample spread over all years and fields without choosing them. Titles as queries are realistic short queries against long passages, the shape of the BEIR tasks, and keep queries and base disjoint.
+
+### D-063: Filtered-search workloads from arXiv's own metadata
+- **Date:** 2026-12-21
+- **Question:** Which filters does the arXiv set carry, so that "arXiv metadata becomes the real filter set" (Phase 4)?
+- **Answer:** Four workloads, every predicate built from the papers' real categories and dates, in `lodestone_bench_filter`'s format (`python -m lodestone.arxiv workloads`, seed 20261221):
+  1. **`cat-own`:** the query paper's primary category. Naturally positively correlated: a title's nearest abstracts are mostly in its own field.
+  2. **`cat-rand`:** a category drawn uniformly from those with at least 10 papers, independent of the query.
+  3. **`date-rand`:** for each of Phase 3's nine levels s, a window of first-version dates holding about s of the base, at a random position.
+  4. **`date-own`:** the same widths, centred on the query paper's own date (topics drift over time, so weakly correlated).
+
+  As for YFCC (section 5.3 of `docs/FILTERED_SEARCH.md`), a line's `level` is the bucket of its actual selectivity. Queries 0 to 4,999 are the calibration split and 5,000 to 9,999 the test split.
+- **Reason:** Real predicates on real data, with one natural correlated and one uncorrelated case for each attribute, the shape of Phase 3's synthetic workloads. Nothing is invented: the labels and values are the papers' own.
+
+### D-064: Fine-tuning protocol, fixed before the first training run
+- **Date:** 2026-12-21
+- **Question:** Exactly how is bge-base fine-tuned (D-017, D-020), and how is the checkpoint chosen?
+- **Answer:** As written in `python/lodestone/finetune.py`'s docstring, summarised:
+  1. **Splits (D-020).** SciFact's dev slice is the 20% of its 809 training queries with the smallest BLAKE2b hash of the query id (162 queries); the rest train. NFCorpus trains on its train split and is judged on its dev split. Test splits are never read during training or selection.
+  2. **Pairs.** One (query, relevant document) pair per positive judgment. An NFCorpus query keeps at most 4 documents (smallest hash of the document id), since a few have hundreds; each SciFact pair appears 4 times per epoch, so the two datasets weigh about the same (about 10,000 and 3,000 pairs).
+  3. **Negatives.** In-batch, with batches of one dataset and no query or document twice. Optionally (the `neg` axis of D-065) one mined hard negative per pair: a document the base model ranks 30th to 100th for the query, never one judged relevant to it in any split.
+  4. **Loss and optimiser.** Cached multiple-negatives ranking loss (contrastive with gradient caching), scale 20, batch 128 in mini-batches of 32; AdamW, weight decay 0.01, 10% linear warm-up then linear decay, gradient norm clipped at 1; bf16 autocast; 256 tokens in training (512 when embedding for evaluation); 3 epochs; seed 0.
+  5. **Selection.** After every epoch both dev sets are embedded with the current weights and scored by exact search; the score is the mean of the SciFact and NFCorpus dev nDCG@10. Each (run, epoch) is recorded in the registry (study `ft-dev`) as it finishes, before any comparison. The checkpoint with the highest score over the whole grid is the fine-tuned model; ties keep the earlier one.
+  6. **Test.** The selected model embeds the SciFact, NFCorpus and TREC-COVID corpora and test queries once. D-021 and D-024 decide the verdict on exact-search nDCG@10 against the base model's, by paired bootstrap; TREC-COVID's interval is reported as a regression check (a regression if it lies entirely below zero). The verdict is reported whichever way it goes.
+- **Reason:** Everything that could be tuned is pinned before a number exists. Capping NFCorpus and repeating SciFact keeps the larger dataset from deciding the fine-tune alone, which matters because D-024 needs both to improve. Rank 30 to 100 avoids the top ranks, where unjudged documents are most likely to be relevant (false negatives).
+
+### D-065: Hyperparameter budget
+- **Date:** 2026-12-21
+- **Question:** How many training configurations may be tried (the Phase 5 open question in `PLAN.md`)?
+- **Answer:** Six runs, and no more: learning rate in {1e-5, 2e-5, 5e-5} × hard negatives in {none, one mined}, each 3 epochs, giving 18 checkpoints judged on dev (D-064). Nothing else is varied. If no checkpoint beats the base model's dev score, the best one is still evaluated on test and the result reported.
+- **Reason:** Learning rate and negatives are the two choices that matter most for contrastive fine-tuning of a small encoder; six runs take about two hours of GPU time. A fixed, small grid on dev data, recorded as it runs, leaves no room to search on test.
+
+### D-066: The end-to-end loop under filters
+- **Date:** 2026-12-21
+- **Question:** How is "nDCG as a function of engine recall and filter selectivity against exact search" (Phase 5) measured?
+- **Answer:** Engine recall: the ef sweep of D-061, for the base and the fine-tuned embeddings. Filter selectivity (`python -m lodestone.e2e filtered`): for s ∈ {0.5, 0.2, 0.1, 0.05, 0.02, 0.01}, a random s of the corpus is allowed (seed 20261222, the same set for every query), judgments are restricted to allowed documents, and queries left with no relevant allowed document are dropped. Three filtered plans at ef = 256 (M = 32, efConstruction = 200) are scored against exact filtered search by paired bootstrap: planner v2 with T = 2,000, K = 200, τ = 0.3 (between its SIFT and GloVe values in D-056, fixed here before any BEIR measurement), the navigate plan forced (hnswlib's filter callback, stock HNSW filtering) and the two-hop traversal forced. Every (dataset, s, plan) is recorded in the registry before it is reported. TREC-COVID, the largest corpus (171k documents), is the headline; SciFact and NFCorpus are reported too.
+- **Reason:** This turns Phase 3's recall result into the question a user asks: how much retrieval quality does a filter cost, with Lodestone and with stock HNSW? Random filters keep the comparison clean (any correlation between filter and relevance would change the exact baseline too, which is the same for all three plans).
