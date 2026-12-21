@@ -86,6 +86,16 @@ jobs:
       - name: Install (locked)
         run: uv sync --locked
 
+      # The pybind11 module (D-057), built in place so the tests import it.
+      - name: Build the Python module
+        run: |
+          cmake -S . -B build-py -DLODESTONE_BUILD_PYTHON=ON -DLODESTONE_BUILD_TESTS=OFF \
+            -DLODESTONE_BUILD_APPS=OFF -DLODESTONE_WERROR=ON \
+            -Dpybind11_DIR="$(uv run python -m pybind11 --cmakedir)" \
+            -DPython_EXECUTABLE="$(uv run python -c 'import sys; print(sys.executable)')" \
+            -DLODESTONE_PYTHON_OUTPUT_DIR="$PWD/python/lodestone"
+          cmake --build build-py -j
+
       - name: Lint
         run: uv run ruff check .
 
@@ -97,6 +107,11 @@ jobs:
 
       - name: Tests
         run: uv run pytest -q
+
+      - name: Wheel builds
+        run: |
+          uv build --wheel --out-dir dist
+          python3 -c "import sys, zipfile; n = zipfile.ZipFile(sys.argv[1]).namelist(); assert any(x.startswith('lodestone/_core') for x in n), n" dist/*.whl
 
       - name: Trial registry is append-only
         run: uv run python -m lodestone.check_registry --against "${{ github.event.pull_request.base.sha || github.event.before }}"

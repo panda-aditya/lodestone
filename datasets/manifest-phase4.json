@@ -1,0 +1,122 @@
+{
+  "raw/beir/nfcorpus.zip": {
+    "url": "https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/nfcorpus.zip",
+    "bytes": 2448432,
+    "sha256": "efe5be03f8c5b86a5870102d0599d227c8c6e2484328e68c6522560385671b0b"
+  },
+  "raw/beir/scifact.zip": {
+    "url": "https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/scifact.zip",
+    "bytes": 2816079,
+    "sha256": "536e14446a0ba56ed1398ab1055f39fe852686ecad24a6306c80c490fa8e0165"
+  },
+  "raw/beir/trec-covid.zip": {
+    "url": "https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/trec-covid.zip",
+    "bytes": 73876720,
+    "sha256": "120f42a7864d2214234537733c0d2c6684e42fdfafff2c5eacf98afca6656aa0"
+  },
+  "models/bge-base-en-v1.5/1_Pooling/config.json": {
+    "url": "https://huggingface.co/BAAI/bge-base-en-v1.5/resolve/a5beb1e3e68b9ab74eb54cfd186867f64f240e1a/1_Pooling/config.json",
+    "bytes": 190,
+    "sha256": "c9bef85e8bbf4b2eab4941b3fb62bd33f88686748b478f2e264d256472d9643b"
+  },
+  "models/bge-base-en-v1.5/config.json": {
+    "url": "https://huggingface.co/BAAI/bge-base-en-v1.5/resolve/a5beb1e3e68b9ab74eb54cfd186867f64f240e1a/config.json",
+    "bytes": 777,
+    "sha256": "bc00af31a4a31b74040d73370aa83b62da34c90b75eb77bfa7db039d90abd591"
+  },
+  "models/bge-base-en-v1.5/config_sentence_transformers.json": {
+    "url": "https://huggingface.co/BAAI/bge-base-en-v1.5/resolve/a5beb1e3e68b9ab74eb54cfd186867f64f240e1a/config_sentence_transformers.json",
+    "bytes": 124,
+    "sha256": "940d5f50db195fa6e5e6a4f122c095f77880de259d74b14a65779ed48bdd7c56"
+  },
+  "models/bge-base-en-v1.5/model.safetensors": {
+    "url": "https://huggingface.co/BAAI/bge-base-en-v1.5/resolve/a5beb1e3e68b9ab74eb54cfd186867f64f240e1a/model.safetensors",
+    "bytes": 437955512,
+    "sha256": "c7c1988aae201f80cf91a5dbbd5866409503b89dcaba877ca6dba7dd0a5167d7"
+  },
+  "models/bge-base-en-v1.5/modules.json": {
+    "url": "https://huggingface.co/BAAI/bge-base-en-v1.5/resolve/a5beb1e3e68b9ab74eb54cfd186867f64f240e1a/modules.json",
+    "bytes": 349,
+    "sha256": "84e40c8e006c9b1d6c122e02cba9b02458120b5fb0c87b746c41e0207cf642cf"
+  },
+  "models/bge-base-en-v1.5/sentence_bert_config.json": {
+    "url": "https://huggingface.co/BAAI/bge-base-en-v1.5/resolve/a5beb1e3e68b9ab74eb54cfd186867f64f240e1a/sentence_bert_config.json",
+    "bytes": 52,
+    "sha256": "84e39fda68ccbff05bfa723ae9c0e70e23e2ec373b76e0f8c6e71af72a693cbf"
+  },
+  "models/bge-base-en-v1.5/special_tokens_map.json": {
+    "url": "https://huggingface.co/BAAI/bge-base-en-v1.5/resolve/a5beb1e3e68b9ab74eb54cfd186867f64f240e1a/special_tokens_map.json",
+    "bytes": 125,
+    "sha256": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3"
+  },
+  "models/bge-base-en-v1.5/tokenizer.json": {
+    "url": "https://huggingface.co/BAAI/bge-base-en-v1.5/resolve/a5beb1e3e68b9ab74eb54cfd186867f64f240e1a/tokenizer.json",
+    "bytes": 711396,
+    "sha256": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66"
+  },
+  "models/bge-base-en-v1.5/tokenizer_config.json": {
+    "url": "https://huggingface.co/BAAI/bge-base-en-v1.5/resolve/a5beb1e3e68b9ab74eb54cfd186867f64f240e1a/tokenizer_config.json",
+    "bytes": 366,
+    "sha256": "9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3"
+  },
+  "models/bge-base-en-v1.5/vocab.txt": {
+    "url": "https://huggingface.co/BAAI/bge-base-en-v1.5/resolve/a5beb1e3e68b9ab74eb54cfd186867f64f240e1a/vocab.txt",
+    "bytes": 231508,
+    "sha256": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+  },
+  "raw/arxiv/train-00000-of-00011.parquet": {
+    "url": "https://huggingface.co/datasets/librarian-bots/arxiv-metadata-snapshot/resolve/c428226b689a0e17db2cd55265133b9eca15d97f/data/train-00000-of-00011.parquet",
+    "bytes": 284033689,
+    "sha256": "2b0cd657765299c06a53f40d18d9a6be707b7bb5ac67cc99afea12c1eb1f6b2d"
+  },
+  "raw/arxiv/train-00001-of-00011.parquet": {
+    "url": "https://huggingface.co/datasets/librarian-bots/arxiv-metadata-snapshot/resolve/c428226b689a0e17db2cd55265133b9eca15d97f/data/train-00001-of-00011.parquet",
+    "bytes": 280398761,
+    "sha256": "6a9f1721f2ff83a9554966ea5fb3b6082e06a7b6a0e9a60c65c9b45a49b40f2e"
+  },
+  "raw/arxiv/train-00002-of-00011.parquet": {
+    "url": "https://huggingface.co/datasets/librarian-bots/arxiv-metadata-snapshot/resolve/c428226b689a0e17db2cd55265133b9eca15d97f/data/train-00002-of-00011.parquet",
+    "bytes": 275725802,
+    "sha256": "5ceb8990b71f0026e6a99e06ffdaaa6fafb1283a811b91e113638ee17b9d6724"
+  },
+  "raw/arxiv/train-00003-of-00011.parquet": {
+    "url": "https://huggingface.co/datasets/librarian-bots/arxiv-metadata-snapshot/resolve/c428226b689a0e17db2cd55265133b9eca15d97f/data/train-00003-of-00011.parquet",
+    "bytes": 269293149,
+    "sha256": "1326619f9081a0ab3e26ce0a47368fe719eca3769e3d0c1fd937c5c5a72a8bbf"
+  },
+  "raw/arxiv/train-00004-of-00011.parquet": {
+    "url": "https://huggingface.co/datasets/librarian-bots/arxiv-metadata-snapshot/resolve/c428226b689a0e17db2cd55265133b9eca15d97f/data/train-00004-of-00011.parquet",
+    "bytes": 262530975,
+    "sha256": "c0643e0a72b30a834386abf2442abbea9ce654082d08c2e058baf496c560ffbf"
+  },
+  "raw/arxiv/train-00005-of-00011.parquet": {
+    "url": "https://huggingface.co/datasets/librarian-bots/arxiv-metadata-snapshot/resolve/c428226b689a0e17db2cd55265133b9eca15d97f/data/train-00005-of-00011.parquet",
+    "bytes": 254418986,
+    "sha256": "22ccd6bb2b32a3f6bb597b064930b9d0ab87a2e500ae4d30033f4fba6806c68a"
+  },
+  "raw/arxiv/train-00006-of-00011.parquet": {
+    "url": "https://huggingface.co/datasets/librarian-bots/arxiv-metadata-snapshot/resolve/c428226b689a0e17db2cd55265133b9eca15d97f/data/train-00006-of-00011.parquet",
+    "bytes": 243101946,
+    "sha256": "35a9c6ef73f51a0b2c57d131297bbfd627df2a2e63ed2052a51fa735413e9d7b"
+  },
+  "raw/arxiv/train-00007-of-00011.parquet": {
+    "url": "https://huggingface.co/datasets/librarian-bots/arxiv-metadata-snapshot/resolve/c428226b689a0e17db2cd55265133b9eca15d97f/data/train-00007-of-00011.parquet",
+    "bytes": 233806666,
+    "sha256": "b831a8bd9ca4ff409e12759b0f0529e1304bd8b0be1a97aea1c6ef3ec8c3a694"
+  },
+  "raw/arxiv/train-00008-of-00011.parquet": {
+    "url": "https://huggingface.co/datasets/librarian-bots/arxiv-metadata-snapshot/resolve/c428226b689a0e17db2cd55265133b9eca15d97f/data/train-00008-of-00011.parquet",
+    "bytes": 222733408,
+    "sha256": "a3fa8db6eac9fb17dfdfdf65be4fae0c9ed5e65480683a98959e845099180984"
+  },
+  "raw/arxiv/train-00009-of-00011.parquet": {
+    "url": "https://huggingface.co/datasets/librarian-bots/arxiv-metadata-snapshot/resolve/c428226b689a0e17db2cd55265133b9eca15d97f/data/train-00009-of-00011.parquet",
+    "bytes": 200637171,
+    "sha256": "f6b76c2cfa337ae252b5aec4e4d1e06a4b9e64fff8890b8aa54db61b60cd192a"
+  },
+  "raw/arxiv/train-00010-of-00011.parquet": {
+    "url": "https://huggingface.co/datasets/librarian-bots/arxiv-metadata-snapshot/resolve/c428226b689a0e17db2cd55265133b9eca15d97f/data/train-00010-of-00011.parquet",
+    "bytes": 174286181,
+    "sha256": "e3b1b851f16bb1f579c37f16d2b14f8d2bbd1d1930e7fabf0b4e9639c12fc745"
+  }
+}
