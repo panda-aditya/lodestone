@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import sys
 import time
@@ -41,6 +42,11 @@ import numpy.typing as npt
 from lodestone import beir
 from lodestone.binfile import write_bin
 from lodestone.manifest import data_dir, sha256_file
+
+# transformers would otherwise fetch compiled "hub kernels" from Hugging Face when a
+# model enters training mode: code downloaded at run time, outside the pinned manifest.
+# PyTorch's own kernels are used instead.
+os.environ.setdefault("USE_HUB_KERNELS", "NO")
 
 MODEL_DIR_NAME = "bge-base-en-v1.5"
 MODEL_REVISION = "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
