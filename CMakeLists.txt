@@ -107,6 +107,13 @@ if(LODESTONE_BUILD_APPS)
     target_link_libraries(lodestone_ground_truth PRIVATE lodestone_core)
 endif()
 
+# The collection benchmark (docs/SERVICE.md section 6). Needs nothing downloaded.
+option(LODESTONE_BUILD_SERVICE_BENCH "Build the collection benchmark" OFF)
+if(LODESTONE_BUILD_SERVICE_BENCH)
+    add_executable(lodestone_bench_service bench/bench_service.cpp)
+    target_link_libraries(lodestone_bench_service PRIVATE lodestone_core)
+endif()
+
 # The hnswlib comparison (D-040). Off by default: it downloads hnswlib and
 # compiles hnswlib's side for the build machine's CPU (-march=native), so the
 # binary is a local measurement tool, not something to ship.

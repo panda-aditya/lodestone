@@ -527,3 +527,43 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
   - **Queries:** test split only (queries 5,000 to 9,999), up to 500 per cell by D-048's hash order; three timed passes after the warm-up; stop at recall 0.99 (D-052); a 30 s cap per pass. Outside load is sampled and flagged cells are measured again (D-043).
   - **No pass bar**, as for YFCC: the result is QPS at recall@10 0.95 per workload and selectivity level, and which settings never reach it. A level with few queries (rare categories) is reported with its count.
 - **Reason:** It asks how the planner does on a new, 768-dimensional set without tuning, which is how someone else would first use it. A smaller sample than Phase 3's keeps four workloads at up to nine levels each to a few hours on one laptop.
+
+### D-072: How a graph is changed while it is searched
+- **Date:** 2026-12-22
+- **Question:** The service needs inserts and deletes while searches run (PLAN Phase 8, D-029). How do readers and the writer share the graph?
+- **Answer:** One writer, any number of readers, no locks on the search path. A link is one 32-bit word, written with release order and read with acquire order, so a reader sees either the old neighbour or the new one, and a new node's vector and links before it sees the node. An insert gives the new node its links on every level first and only then links other nodes to it. The result is the same graph, byte for byte, as `HnswIndex::add` builds. A slot is reused only after a compaction has removed every link to it and every search that was running at that moment has finished; searches are counted in two periods for this, and the writer waits for the older one to empty.
+- **Reason:** Searches never wait for a write. Many writers would make the graph depend on thread timing, and then replaying a log could not reproduce it (D-073).
+
+### D-073: What a collection is and how it recovers
+- **Date:** 2026-12-22
+- **Question:** What does the service store, what does it promise after a crash, and how are deletes applied?
+- **Answer:**
+  - **Records:** a 64-bit id chosen by the caller, a vector, labels and an optional integer value, with the filters of D-009. Capacity is fixed when the collection is created. Searches use planner v2 with the parameters of D-066.
+  - **Atomic batches:** a search sees all of a change or none of it.
+  - **Deletes:** hidden at once, still walked through. A compaction runs when hidden nodes pass a tenth of the graph (and 64), when an insert needs the room, or on request. It gives every node that linked to a hidden one a new list chosen from its remaining neighbours and the hidden nodes' neighbours, by the same heuristic as an insert, and reconnects nodes left without links.
+  - **Log first:** a change is appended to the log and forced to disk before it is applied and acknowledged. If forcing it fails, the collection refuses further writes, since the system may have dropped the data.
+  - **Recovery is replay.** Applying a change depends on nothing but the state before it, so replaying the log rebuilds the same graph. The tests compare a hash of the whole state, not only its contents.
+  - **Damage:** an unfinished change at the end of the last log is cut off. Damage anywhere else is an error naming the file and byte, never skipped.
+- **Reason:** It is the smallest design whose recovery can be checked exactly: same changes, same bytes.
+
+### D-074: The collection's files
+- **Date:** 2026-12-22
+- **Question:** What does a collection's directory hold?
+- **Answer:** Little-endian throughout, version 1 of both formats:
+  - `snapshot-<sequence>.lds`: magic, version, sequence number, configuration, the graph in `HnswIndex`'s own format, then each slot's state, id, value and labels, and an FNV-1a hash of everything before it. Written to a temporary file, forced to disk and renamed into place.
+  - `log-<first sequence>.wal`: a 24-byte header (magic, version, first sequence, CRC-32C), then records of length, CRC-32C, sequence number, operation (1 upsert, 2 remove, 3 compact) and payload.
+  - `LOCK`: held open while the collection is in use, so that a second process is refused.
+  - A new snapshot starts a new log and removes the older files, on request or once the log passes 256 MiB. `docs/SERVICE.md` gives the byte layout.
+- **Reason:** The checksums tell an unfinished write from damage, the sequence numbers tell a missing file from a complete history, and the graph's format is already pinned by hash.
+
+### D-075: How the service layer is measured
+- **Date:** 2026-12-22
+- **Question:** What is measured about collections, and how?
+- **Answer:** Fixed before any run at this size (one trial at 10,000 records checked that the program works):
+  - The first 200,000 SIFT vectors, M = 16, efConstruction = 200, seed 0, capacity 250,000; the first 1,000 test queries at k = 10, ef = 100. The next 200,000 vectors are the replacements.
+  - Load in batches of 1,000 with the log forced to disk; opening from the log alone and from a snapshot, each checked to give the state hash of before; 2,000 single-record writes with and without forcing.
+  - Search latency on one core alone, and beside a writer on another core that replaces every record, oldest first, 1,000 at a time.
+  - recall@10 against exact search on the live records before, after all are replaced, and on a new collection holding the same records.
+  - Three repeats; the median of each number is reported. Outside load is sampled as in D-043 and a flagged repeat is run again.
+  - **No pass bar.** Correctness is the tests' job; this states what it costs.
+- **Reason:** These are the four questions a user of such a store would ask: what does durability cost, does writing slow reading, does quality decay, how long is a restart.
