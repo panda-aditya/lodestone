@@ -567,3 +567,13 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
   - Three repeats; the median of each number is reported. Outside load is sampled as in D-043 and a flagged repeat is run again.
   - **No pass bar.** Correctness is the tests' job; this states what it costs.
 - **Reason:** These are the four questions a user of such a store would ask: what does durability cost, does writing slow reading, does quality decay, how long is a restart.
+
+### D-076: The HTTP server
+- **Date:** 2026-12-22
+- **Question:** What is the shape of the HTTP API of D-011, and what is it built on?
+- **Answer:**
+  - **Libraries, approved by Adi:** cpp-httplib v0.72.0 and nlohmann/json v3.12.0, one MIT-licensed header each. CMake downloads them only with `LODESTONE_BUILD_SERVER=ON` and checks them against pinned SHA-256 digests. The library itself depends on neither.
+  - **One server, one collection.** JSON under `/v1`: add or replace, fetch, delete, search with a filter, compact, checkpoint and stats (`docs/HTTP.md`).
+  - **Strict requests.** Unknown fields, numbers out of range and wrong types are errors; nothing is rounded or ignored.
+  - **Local by default.** It listens on 127.0.0.1 and has no login. To keep web pages on the same machine from reaching it, it checks the `Host` header and requires `Content-Type: application/json` on every `POST`.
+- **Reason:** It is enough to use the collection from any language and to test it from outside the process. Accounts, encryption and several collections are a deployment's concern, better left to a proxy than half built here.

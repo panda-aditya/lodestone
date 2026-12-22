@@ -22,6 +22,7 @@ Phases 1 to 5 of 8 are complete. Phase 1 covers the build, CI, distance kernels,
 | `scripts/hnsw_repro.sh`, `lodestone.hnsw_repro` | Run the pre-registered comparison with hnswlib, log outside CPU load, record every point in the registry and compute the verdict |
 | `FilterIndex`, filtered `HnswIndex::search` | Labels and one integer attribute per vector; a query filter of any-of labels, all-of labels and a range, combined with AND. The planner counts the passing vectors exactly and probes the pass rate around the node where the query's descent reaches level 0, then scans the passing vectors, walks the graph as hnswlib does, or walks it expanding through neighbours of neighbours that fail the filter (after ACORN-1) |
 | `Collection` | Records with ids, vectors, labels and a value that can be added, replaced, removed and searched at the same time. Every change goes to a write-ahead log before it is acknowledged; reopening after a crash rebuilds the same state, byte for byte ([`docs/SERVICE.md`](docs/SERVICE.md)) |
+| `lodestone_server` | A collection over HTTP and JSON, for one machine: add, fetch, delete and search records with filters ([`docs/HTTP.md`](docs/HTTP.md)) |
 | `lodestone.filter_workloads`, `lodestone.yfcc` | Seeded synthetic filter workloads on SIFT and GloVe (random, positively and negatively correlated), and the 1M YFCC subset with its real tags |
 | `lodestone_bench_filter`, `scripts/filter_sweep.sh`, `lodestone.filter_eval`, `lodestone.filter_replay` | Filtered ground truth, the interleaved sweep against hnswlib's filter callback and the ACORN authors' code, calibration of the planner's parameters, and the verdict |
 | `lodestone` Python module | pybind11 bindings to exact search, `HnswIndex`, `FilterIndex` and product quantization, taking NumPy arrays ([`docs/PYTHON.md`](docs/PYTHON.md)) |
@@ -129,6 +130,8 @@ cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DLODESTONE_SANITIZER=address 
 cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=Debug -DLODESTONE_SANITIZER=thread    # TSan
 ```
 
+The HTTP server is built with `-DLODESTONE_BUILD_SERVER=ON`, which also downloads cpp-httplib and nlohmann/json, checked against pinned digests.
+
 `LODESTONE_ISA=scalar|avx2|avx512` forces one set of distance kernels.
 
 ## Test
@@ -166,6 +169,7 @@ The files come from the ANN-benchmarks project. ann-benchmarks.com serves them s
 - Filtered-search QPS excludes the time to build each query's allow set, for every method. It is reported separately: 40–457 µs per query on SIFT and 0.18–3.4 ms on YFCC in the second test run, where it exceeds planner v2's search time in every bucket.
 - The outside-load check sees only Windows processes. A disturbance inside WSL is not caught; one YFCC bucket was affected this way and is marked in its results.
 - A collection has a fixed capacity and one writer at a time, and a compaction runs inside the write that triggers it. Recovery is tested by killing the process, not by cutting the power.
+- The HTTP server has no login or encryption and is meant for use from the same machine.
 - One machine for every measurement; results are not claimed to carry over to other hardware.
 - The distance kernels are float32 only; YFCC's uint8 vectors are converted to float32 before indexing.
 - The BEIR datasets carry no metadata suited to filters, so the end-to-end filter results use random ones. Those are the easy case; filters correlated with the query are measured only on the engine benchmarks.
