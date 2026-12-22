@@ -67,6 +67,16 @@ All three runs, with per-setting tables, are in [`results/hnsw_repro/`](results/
 - **Criterion 1, coverage: passed by both.** Each planner reaches 0.95 at all 120 settings. hnswlib's callback misses it at 13 settings in the second run and 12 in the first, all with labels far from the query.
 - **Criterion 2, at least hnswlib's QPS wherever hnswlib reaches 0.95: failed by both.** v2 fails at 15 of 107 settings, at 0.67 to 0.999 of hnswlib's QPS. v1 failed at 36 of 108, at 0.09 to 0.99. Ten of v2's failures are filters that pass 10–50% of vectors; in eight of them the probe sends some or all queries to the neighbours-of-neighbours walk instead of hnswlib's. The rest are on SIFT with filters near the query at 0.2–5% passing, where hnswlib's walk beats v2's mix of exact scan and walks.
 - **YFCC 1M with its real tags** (no pass bar): Lodestone is faster than hnswlib in all 11 selectivity buckets with either planner. With v2, the ratio runs from 1.04× at 10% passing to over 10,000× at 0.001% passing.
+- **arXiv 1M with its own categories and dates** (768-dimensional embeddings, no pass bar): planner v2 ran with parameters that were not fitted to this set. It reaches 0.95 at all 38 settings and is faster than hnswlib at 34 of the 35 where hnswlib does too; at the other, hnswlib is 4% faster, within the variation between runs. hnswlib was stopped by the 30 s limit per pass at the remaining three.
+
+  | Filter | Passing | Lodestone QPS | hnswlib QPS |
+  |---|---:|---:|---:|
+  | the paper's own category | 2% | 997 | 798 |
+  | the paper's own category | 0.2% | 969 | 375 |
+  | a random category | 5% | 153 | 21 |
+  | a random category | 0.2% | 592 | 7.0 |
+  | dates around the paper's own | 20% | 1,099 | 1,140 |
+  | dates around the paper's own | 1% | 302 | 200 |
 - **ACORN** (the authors' code, no pass bar, first run only): ACORN-γ is faster than planner v1 at 2 of 40 SIFT and GloVe settings measured, ACORN-1 at none. Both miss 0.95 at many settings below their design selectivity.
 
 Per-setting tables, the ablation of the planner's parts and the measurement notes are in [`results/filtered/`](results/filtered/README.md).
@@ -177,7 +187,8 @@ The files come from the ANN-benchmarks project. ann-benchmarks.com serves them s
 
 - The hnswlib comparison covers single-threaded search on two datasets at one efConstruction (200). Multi-threaded search throughput isn't measured.
 - The filtered-search planner is slower than hnswlib's filter callback at 15 of the 107 settings where hnswlib reaches recall 0.95 (Phase 3's criterion 2), by up to a third. It chooses between its two walks from a pass rate sampled around one node near the query and from thresholds fitted per dataset, and on filters that pass 10–20% of vectors it often picks the slower one.
-- Filtered-search QPS excludes the time to build each query's allow set, for every method. It is reported separately: 40–457 µs per query on SIFT and 0.18–3.4 ms on YFCC in the second test run, where it exceeds planner v2's search time in every bucket.
+- Filtered-search QPS excludes the time to build each query's allow set, for every method. It is reported separately: 40–457 µs per query on SIFT, 0.18–3.4 ms on YFCC in the second test run, where it exceeds planner v2's search time in every bucket, and 39–347 µs on arXiv.
+- The two arXiv indexes don't fit in this laptop's memory together, so the arXiv filter comparison measures one library at a time instead of interleaving their passes. Ratios within 10% of 1 there are ties.
 - The outside-load check sees only Windows processes. A disturbance inside WSL is not caught; one YFCC bucket was affected this way and is marked in its results.
 - A collection has a fixed capacity and one writer at a time, and a compaction runs inside the write that triggers it. Recovery is tested by killing the process, not by cutting the power.
 - The HTTP server has no login or encryption and is meant for use from the same machine.
