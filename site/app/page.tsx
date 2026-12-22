@@ -191,6 +191,31 @@ function CompressionPanel({ dataset, families }: { dataset: string; families: Pq
   );
 }
 
+/** The finding in words, with its figures taken from the same data as the curves. */
+function CompressionSummary({ families }: { families: PqFamily[] }) {
+  const best = (dataset: string, method: PqFamily["method"], level: string) =>
+    families
+      .filter((f) => f.dataset === dataset && f.method === method && (method === "hnsw" || f.rerank) && f.qps_at[level] !== null)
+      .reduce((a, b) => (b.qps_at[level]! > a.qps_at[level]! ? b : a));
+  const full = best("arxiv-1m", "hnsw", "0.95");
+  const codes = best("arxiv-1m", "hnsw-pq", "0.95");
+  const faiss = best("arxiv-1m", "ivf-pq-refine", "0.95");
+  const bytes = (f: PqFamily) => Math.round(f.search_bytes_per_vector).toLocaleString("en-US");
+  return (
+    <div className="prose mb-10">
+      <p>
+        On a million arXiv abstracts at recall 0.95, a search reads {bytes(codes)} bytes per vector instead of {bytes(full)}, and
+        answers {qps(codes.qps_at["0.95"]!)} queries per second instead of {qps(full.qps_at["0.95"]!)}. Compression saves memory
+        here, not time. FAISS IVF-PQ reads less, {bytes(faiss)} bytes, and answers {qps(faiss.qps_at["0.95"]!)}.
+      </p>
+      <p>
+        FAISS comes out ahead on GloVe at every recall both reach. On SIFT it also keeps a precomputed table that its byte counts
+        here leave out.
+      </p>
+    </div>
+  );
+}
+
 function pqName(f: PqFamily): string {
   if (f.method === "hnsw") return "Lodestone, full vectors";
   const who = f.method === "hnsw-pq" ? "Lodestone graph" : "FAISS IVF-PQ";
@@ -320,6 +345,7 @@ if (pq) {
     ),
     body: (
       <>
+        <CompressionSummary families={pq.families} />
         <Picker
           label="Dataset"
           panels={["sift-128-euclidean", "glove-100-angular", "arxiv-1m"]
