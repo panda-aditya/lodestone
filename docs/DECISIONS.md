@@ -511,3 +511,19 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
 - **Question:** How is PQ's effect on retrieval quality measured (Phase 6, the last row of the PLAN's Phase 6)?
 - **Answer:** On each BEIR test split, the graph of D-061 (M = 32, efConstruction = 200, seed 0, single-threaded build) is searched on PQ codes at ef = 256 with m ∈ {48, 96, 192} (16, 8 and 4 dimensions per sub-quantizer; 48 to 192 bytes per document against 3,072 for the floats), codebooks trained as in D-067 (on the whole corpus where it has fewer than 100,000 documents), with no re-rank and with an exact re-rank of the whole beam. nDCG@10 and recall@100 of the top 100 are compared with exact search by paired bootstrap (D-059); every setting is recorded in the registry. Run for the base and the fine-tuned embeddings. No pass/fail: the table states the cost.
 - **Reason:** It asks of PQ the question D-061 asked of the graph: what does the approximation cost the person searching?
+
+### D-070: Shorter timed passes for the slow PQ settings
+- **Date:** 2026-12-22
+- **Question:** D-067 times three passes over all 10,000 queries at every setting. The slowest settings (IVF-PQ at nprobe 512 on arXiv above all) would take minutes a pass and most of the sweep. Can that be shortened without weakening the result?
+- **Answer:** Changed before any setting was measured. Recall is still scored on all 10,000 queries, in an untimed search on several threads (neither library's results depend on the thread count). The single-thread speed is still the median of three passes, but a setting whose first 1,000 queries alone take a second or more is timed on those 1,000 queries instead of all 10,000. The rule is the same for every method, and each point records how many queries were timed (`timed_queries`). The rest of D-067 stands.
+- **Reason:** Recall keeps its full precision, and a timed pass on a slow setting still lasts about a second or more, far above the timer's noise.
+
+### D-071: How the arXiv filters of D-063 are measured
+- **Date:** 2026-12-22
+- **Question:** With which planner parameters, against what, and on which queries is filtered search measured on arXiv's own categories and dates?
+- **Answer:** Fixed before the set was embedded:
+  - **Planner v2 with the parameters of D-066** (T = 2,000, K = 200, tau = 0.3), not fitted to arXiv. The calibration split is left unused.
+  - **Against hnswlib's filter callback**, interleaved in one process on the same allow sets, on graphs with M = 32 and efConstruction = 200, as in `docs/FILTERED_SEARCH.md` section 5.
+  - **Queries:** test split only (queries 5,000 to 9,999), up to 500 per cell by D-048's hash order; three timed passes after the warm-up; stop at recall 0.99 (D-052); a 30 s cap per pass. Outside load is sampled and flagged cells are measured again (D-043).
+  - **No pass bar**, as for YFCC: the result is QPS at recall@10 0.95 per workload and selectivity level, and which settings never reach it. A level with few queries (rare categories) is reported with its count.
+- **Reason:** It asks how the planner does on a new, 768-dimensional set without tuning, which is how someone else would first use it. A smaller sample than Phase 3's keeps four workloads at up to nine levels each to a few hours on one laptop.

@@ -67,15 +67,16 @@ power() {
 plan() {
     powercfg.exe /getactivescheme 2>/dev/null | tr -d '\r' | sed -n 's/.*(\(.*\)).*/\1/p' || true
 }
-metric_of() { case "$1" in sift-128-euclidean | yfcc-1m) echo l2 ;; glove-100-angular) echo cosine ;; esac; }
+metric_of() { case "$1" in sift-128-euclidean | yfcc-1m) echo l2 ;; glove-100-angular | arxiv-1m) echo cosine ;; esac; }
 # Section 5.4: the first 1,000 queries calibrate on SIFT and GloVe, 5,000 on YFCC.
-calib_of() { case "$1" in yfcc-1m) echo 5000 ;; *) echo 1000 ;; esac; }
-workloads_of() { case "$1" in yfcc-1m) echo tags ;; *) echo "$SYNTHETIC" ;; esac; }
+calib_of() { case "$1" in yfcc-1m | arxiv-1m) echo 5000 ;; *) echo 1000 ;; esac; }
+workloads_of() { case "$1" in yfcc-1m) echo tags ;; arxiv-1m) echo "cat-own cat-rand date-rand date-own" ;; *) echo "$SYNTHETIC" ;; esac; }
 threshold_of() {
     case "$1" in
         sift-128-euclidean) echo "${THRESHOLD_SIFT:-0}" ;;
         glove-100-angular) echo "${THRESHOLD_GLOVE:-0}" ;;
         yfcc-1m) echo "${THRESHOLD_YFCC:-0}" ;;
+        arxiv-1m) echo "${THRESHOLD_ARXIV:-0}" ;;
     esac
 }
 # Planner v2's K and tau (D-054); the defaults leave the probe off.
@@ -84,6 +85,7 @@ probe_limit_of() {
         sift-128-euclidean) echo "${PROBE_LIMIT_SIFT:-0}" ;;
         glove-100-angular) echo "${PROBE_LIMIT_GLOVE:-0}" ;;
         yfcc-1m) echo "${PROBE_LIMIT_YFCC:-0}" ;;
+        arxiv-1m) echo "${PROBE_LIMIT_ARXIV:-0}" ;;
     esac
 }
 navigate_rate_of() {
@@ -91,12 +93,14 @@ navigate_rate_of() {
         sift-128-euclidean) echo "${NAVIGATE_RATE_SIFT:-2}" ;;
         glove-100-angular) echo "${NAVIGATE_RATE_GLOVE:-2}" ;;
         yfcc-1m) echo "${NAVIGATE_RATE_YFCC:-2}" ;;
+        arxiv-1m) echo "${NAVIGATE_RATE_ARXIV:-2}" ;;
     esac
 }
 values_of() {
     case "$1" in
         range-rand | mixed) echo "--values values-rand" ;;
         range-pos | range-neg) echo "--values values-proj" ;;
+        date-rand | date-own) echo "--values values-date" ;;
     esac
 }
 
@@ -129,12 +133,15 @@ cat > "$OUT/meta.json" <<JSON
   "threshold_sift": $(threshold_of sift-128-euclidean),
   "threshold_glove": $(threshold_of glove-100-angular),
   "threshold_yfcc": $(threshold_of yfcc-1m),
+  "threshold_arxiv": $(threshold_of arxiv-1m),
   "probe_limit_sift": $(probe_limit_of sift-128-euclidean),
   "probe_limit_glove": $(probe_limit_of glove-100-angular),
   "probe_limit_yfcc": $(probe_limit_of yfcc-1m),
+  "probe_limit_arxiv": $(probe_limit_of arxiv-1m),
   "navigate_rate_sift": $(navigate_rate_of sift-128-euclidean),
   "navigate_rate_glove": $(navigate_rate_of glove-100-angular),
   "navigate_rate_yfcc": $(navigate_rate_of yfcc-1m),
+  "navigate_rate_arxiv": $(navigate_rate_of arxiv-1m),
   "max_queries": $MAX_QUERIES,
   "max_pass_seconds": $MAX_PASS_SECONDS,
   "sample_skip": $SAMPLE_SKIP,
@@ -180,8 +187,9 @@ measure() {  # measure DATASET WORKLOAD OUTFILE METHODS [LEVELS]
         --max-queries "$MAX_QUERIES" --sample-skip "$SAMPLE_SKIP" --stop-recall "$STOP_RECALL" "${pq[@]}" >> "$out"
 }
 
-for name in sift-128-euclidean glove-100-angular yfcc-1m; do
-    [[ " ${DATASETS:-$name} " == *" $name "* ]] || continue
+# arXiv (D-071) runs only when DATASETS names it; the earlier sweeps did not have it.
+for name in sift-128-euclidean glove-100-angular yfcc-1m arxiv-1m; do
+    [[ " ${DATASETS:-sift-128-euclidean glove-100-angular yfcc-1m} " == *" $name "* ]] || continue
     out="$OUT/$name.jsonl"
     : > "$out"
     rm -f "$OUT/perquery/$name.jsonl"
