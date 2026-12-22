@@ -527,3 +527,13 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
   - **Queries:** test split only (queries 5,000 to 9,999), up to 500 per cell by D-048's hash order; three timed passes after the warm-up; stop at recall 0.99 (D-052); a 30 s cap per pass. Outside load is sampled and flagged cells are measured again (D-043).
   - **No pass bar**, as for YFCC: the result is QPS at recall@10 0.95 per workload and selectivity level, and which settings never reach it. A level with few queries (rare categories) is reported with its count.
 - **Reason:** It asks how the planner does on a new, 768-dimensional set without tuning, which is how someone else would first use it. A smaller sample than Phase 3's keeps four workloads at up to nine levels each to a few hours on one laptop.
+
+### D-077: The report site and its in-browser demo
+- **Date:** 2026-12-22
+- **Question:** What does the site of D-026 show, and what does the browser search?
+- **Answer:**
+  - **Figures come from the committed result files** at build time. The build fails if a figure on the page and the README disagree.
+  - **The demo is 10,000 arXiv papers**, the first of the set's hash order and so a random sample, with 60 preset queries, their real categories and their dates. Vectors are stored as int8 to keep the download at 10 MB, and the index is built from exactly those rounded vectors.
+  - **The browser must agree with the native engine.** The WebAssembly build has to arrive at the native index checksum and return the same ids for all 960 preset searches, or the site is not published.
+  - **The planner's thresholds in the demo are illustrative**, set for a collection this small and not fitted; the page says that a scan is often quickest at this size.
+- **Reason:** A reader can try a filter and see which plan ran, and nothing on the page can drift from what was measured.
