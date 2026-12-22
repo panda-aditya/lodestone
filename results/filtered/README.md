@@ -162,7 +162,7 @@ A bucket is a query's actual selectivity, as for YFCC. The last column is the sh
 | `date-own` | 0.1 | 500 | 100,157 | 1,083 | 788 | 1.37× | 0.991 / 0.993 | 0% / 6% / 94% |
 | `date-own` | 0.05 | 500 | 50,153 | 1,066 | 661 | 1.61× | 0.993 / 0.990 | 1% / 0% / 99% |
 | `date-own` | 0.02 | 500 | 20,145 | 610 | 303 | 2.01× | 0.992 / 0.994 | 7% / 0% / 93% |
-| `date-own` | 0.01 | 500 | 10,154 | 302 | 200 | 1.51× | 0.992 / 0.993 | 72% / 0% / 28% |
+| `date-own` | 0.01 | 500 | 10,154 | 303 | 200 | 1.51× | 0.992 / 0.993 | 72% / 0% / 28% |
 | `date-own` | 0.005 | 500 | 5,168 | 400 | 118 | 3.38× | 0.999 / 0.992 | 99% / 0% / 1% |
 | `date-own` | 0.002 | 500 | 2,164 | 876 | 56 | 15.73× | 1.000 / 0.996 | 100% / 0% / 0% |
 | `date-own` | 0.001 | 500 | 1,166 | 1,598 | 34 | 47.28× | 1.000 / 0.992 | 100% / 0% / 0% |
@@ -179,7 +179,7 @@ A bucket is a query's actual selectivity, as for YFCC. The last column is the sh
 - **Coverage.** Lodestone reaches 0.95 at all 38 settings. hnswlib reaches it at 35. At the other three, `cat-rand` 0.02, 0.01 and 0.005, "stopped" means that its first point, ef 10, already took more than the 30 s allowed for a pass, at recall 0.918, 0.937 and 0.946 and 16, 13 and 9.5 QPS. A larger ef would probably reach 0.95, more slowly still, so these are limits of the time allowed and not of its recall.
 - **Speed.** Lodestone is faster at 34 of the 35 settings where both reach 0.95. hnswlib is faster at `date-own` 0.2, by 4%. That setting, `cat-own` 0.05 (1.02×) and `date-own` 0.5 (1.07×) are best read as ties: leaving out the disturbed hnswlib point described in the measurement notes, QPS at 0.95 moved by up to 10% between two measurements of the same setting.
 - **Where the gap comes from.** At 0.2% passing and below, nearly every query is scanned exactly (99% or more, except on `cat-own` 0.002) and the ratio grows as fewer vectors pass. On `cat-rand` it is large at every level. hnswlib's walk can't stop until it holds ef passing papers, and papers from an unrelated field are far from where the search starts.
-- **The weak spot is around 1% passing on the date filters.** Lodestone's QPS falls to 302 and 255 there, lower than at the buckets on either side. The probe sends 72% and 86% of these queries to an exact scan of about 10,000 vectors, which costs roughly 4.5 ms at 768 dimensions. Parameters fitted to arXiv might do better; that was not tried.
+- **The weak spot is around 1% passing on the date filters.** Lodestone's QPS falls to 303 and 255 there, lower than at the buckets on either side. The probe sends 72% and 86% of these queries to an exact scan of about 10,000 vectors, which costs roughly 4.5 ms at 768 dimensions. Parameters fitted to arXiv might do better; that was not tried.
 - **Small buckets.** `cat-own` has 78, 25, 9, 1 and 3 test queries in its last five buckets, and `cat-rand` 0.0001 has 86. Their figures are listed for completeness and are not evidence of much.
 - **Allow sets** took 39 to 347 µs per query to build, and are not in the QPS of either library.
 

@@ -76,7 +76,7 @@ All three runs, with per-setting tables, are in [`results/hnsw_repro/`](results/
   | a random category | 5% | 153 | 21 |
   | a random category | 0.2% | 592 | 7.0 |
   | dates around the paper's own | 20% | 1,099 | 1,140 |
-  | dates around the paper's own | 1% | 302 | 200 |
+  | dates around the paper's own | 1% | 303 | 200 |
 - **ACORN** (the authors' code, no pass bar, first run only): ACORN-γ is faster than planner v1 at 2 of 40 SIFT and GloVe settings measured, ACORN-1 at none. Both miss 0.95 at many settings below their design selectivity.
 
 Per-setting tables, the ablation of the planner's parts and the measurement notes are in [`results/filtered/`](results/filtered/README.md).
