@@ -293,6 +293,8 @@ def report(rows: list[dict[str, Any]], samples: list[Any], remeasured: set[Cell]
         table.append(entry)
 
     bar = f"{BAR:.2f}"
+    # YFCC and arXiv have no pass bar (sections 5.3 and D-071): with only those, not judged.
+    judged = any(e["dataset"] in CRITERIA_DATASETS for e in table)
     coverage_fail = []
     speed_fail = []
     for e in table:
@@ -336,8 +338,14 @@ def report(rows: list[dict[str, Any]], samples: list[Any], remeasured: set[Cell]
     return {
         "bar": BAR,
         "load_limit": LOAD_LIMIT,
-        "criterion_1_coverage": {"passes": not coverage_fail, "failures": coverage_fail},
-        "criterion_2_against_hnswlib": {"passes": not speed_fail, "failures": speed_fail},
+        "criterion_1_coverage": {
+            "passes": not coverage_fail if judged else None,
+            "failures": coverage_fail,
+        },
+        "criterion_2_against_hnswlib": {
+            "passes": not speed_fail if judged else None,
+            "failures": speed_fail,
+        },
         "headline": headline,
         "still_flagged": [
             [e["dataset"], e["workload"], e["level"]]
@@ -348,7 +356,9 @@ def report(rows: list[dict[str, Any]], samples: list[Any], remeasured: set[Cell]
     }
 
 
-def verdict(passes: bool) -> str:
+def verdict(passes: bool | None) -> str:
+    if passes is None:
+        return "not judged"
     return "pass" if passes else "FAIL"
 
 

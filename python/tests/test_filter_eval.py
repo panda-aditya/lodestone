@@ -99,6 +99,17 @@ def test_report_applies_both_criteria() -> None:
     assert h["planner_end_to_end_qps"] == pytest.approx(1 / (1 / 3000 + 50e-6))
 
 
+def test_a_dataset_without_a_pass_bar_is_not_judged() -> None:
+    rows = [
+        row("planner", 0.1, 64, 0.90, 100.0, split="test", dataset="arxiv-1m", workload="cat-own"),
+        row("hnswlib", 0.1, 64, 0.97, 900.0, split="test", dataset="arxiv-1m", workload="cat-own"),
+    ]
+    out = fe.report(rows, [], set())
+    assert out["criterion_1_coverage"] == {"passes": None, "failures": []}
+    assert out["criterion_2_against_hnswlib"] == {"passes": None, "failures": []}
+    assert fe.verdict(None) == "not judged"
+
+
 def test_unrecorded_points_are_refused(tmp_path: Path) -> None:
     raw = tmp_path / "run"
     raw.mkdir()
