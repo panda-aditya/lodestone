@@ -10,7 +10,7 @@ const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const root = path.resolve(site, "..");
 const read = (p) => readFileSync(path.join(root, p), "utf8");
 const readme = read("README.md");
-const { repro, filtered, beir, finetune, pq, demo } = JSON.parse(readFileSync(path.join(site, "data", "report.json"), "utf8"));
+const { repro, filtered, arxiv, beir, finetune, pq, demo } = JSON.parse(readFileSync(path.join(site, "data", "report.json"), "utf8"));
 
 const failures = [];
 let checked = 0;
@@ -50,6 +50,27 @@ expect(`hnswlib's callback misses it at ${filtered.settings - filtered.hnswlibRe
 expect(`v2 fails at ${filtered.slower} of ${filtered.hnswlibReaches} settings`, "speed criterion");
 const missed = filtered.cells.filter((c) => c.dataset !== "yfcc-1m" && c.hnswlib === null);
 equal(missed.every((c) => c.workload === "label-neg"), true, "every setting hnswlib misses has labels far from the query");
+
+/* Filtered search on arXiv: every row of its write-up, the README's table and both counts */
+if (arxiv) {
+  const writeUp = read("results/filtered/README.md").split("\n").filter((l) => /^\| `(cat|date)-/.test(l));
+  const q = (x) => (x === null ? "stopped" : x < 10 ? x.toFixed(1) : n(x));
+  equal(writeUp.length, arxiv.cells.length, "arXiv settings in results/filtered/README.md");
+  for (const c of arxiv.cells) {
+    const level = c.level < 0.0001 ? c.level.toFixed(5) : String(c.level);
+    const row = writeUp.find((l) => l.startsWith(`| \`${c.workload}\` | ${level} | ${n(c.queries)} |`)) ?? "";
+    expect(`| ${q(c.planner)} | ${q(c.hnswlib)} |`, `arXiv ${c.workload} ${level}`, row, "its row in results/filtered/README.md");
+    expect(`| ${c.plannerBest.toFixed(3)} / ${c.hnswlibBest.toFixed(3)} |`, `arXiv ${c.workload} ${level}`, row, "its row in results/filtered/README.md");
+  }
+  const KIND = { "cat-own": "the paper's own category", "cat-rand": "a random category", "date-own": "dates around the paper's own" };
+  for (const [w, level] of [["cat-own", 0.02], ["cat-own", 0.002], ["cat-rand", 0.05], ["cat-rand", 0.002], ["date-own", 0.2], ["date-own", 0.01]]) {
+    const c = arxiv.cells.find((x) => x.workload === w && x.level === level);
+    expect(`| ${KIND[w]} | ${Number((level * 100).toPrecision(3))}% | ${q(c.planner)} | ${q(c.hnswlib)} |`, `arXiv ${w} ${level}`);
+  }
+  const both = arxiv.cells.filter((c) => c.hnswlib !== null);
+  equal(arxiv.cells.every((c) => c.planner !== null), true, "Lodestone reaches 0.95 at every arXiv setting");
+  expect(`at all ${arxiv.cells.length} settings and is faster than hnswlib at ${both.filter((c) => c.planner > c.hnswlib).length} of the ${both.length}`, "arXiv counts");
+}
 
 /* Fine-tune: README and its own write-up */
 const ftReadme = read("results/finetune/README.md");

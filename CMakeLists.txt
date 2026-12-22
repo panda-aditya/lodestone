@@ -65,9 +65,11 @@ endif()
 add_library(lodestone_core
     src/bin_io.cpp
     src/build_info.cpp
+    src/collection.cpp
     src/cpu_features.cpp
     src/distance.cpp
     src/distance_scalar.cpp
+    src/durable_file.cpp
     src/exact_search.cpp
     src/filter.cpp
     src/hnsw.cpp
@@ -106,6 +108,48 @@ option(LODESTONE_BUILD_APPS "Build the command-line tools" ON)
 if(LODESTONE_BUILD_APPS)
     add_executable(lodestone_ground_truth apps/ground_truth.cpp)
     target_link_libraries(lodestone_ground_truth PRIVATE lodestone_core)
+endif()
+
+# The HTTP server (docs/HTTP.md). Off by default: configuring downloads two
+# single-header libraries, checked against these hashes (D-076).
+option(LODESTONE_BUILD_SERVER "Build the HTTP server" OFF)
+if(LODESTONE_BUILD_SERVER)
+    include(FetchContent)
+    FetchContent_Declare(httplib
+        URL https://raw.githubusercontent.com/yhirose/cpp-httplib/v0.72.0/httplib.h
+        URL_HASH SHA256=f80415b523826eba32ce12cbcea998e90b0af70074216335baa1b61c677e5ed6
+        DOWNLOAD_NO_EXTRACT TRUE)
+    FetchContent_Declare(nlohmann_json
+        URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.hpp
+        URL_HASH SHA256=aaf127c04cb31c406e5b04a63f1ae89369fccde6d8fa7cdda1ed4f32dfc5de63
+        DOWNLOAD_NO_EXTRACT TRUE)
+    FetchContent_MakeAvailable(httplib nlohmann_json)
+    configure_file("${nlohmann_json_SOURCE_DIR}/json.hpp"
+        "${CMAKE_CURRENT_BINARY_DIR}/server-include/nlohmann/json.hpp" COPYONLY)
+    add_library(lodestone_api STATIC server/api.cpp)
+    target_include_directories(lodestone_api PUBLIC server)
+    # SYSTEM: our warning flags are not applied to their code.
+    target_include_directories(lodestone_api SYSTEM PUBLIC
+        "${httplib_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/server-include")
+    target_link_libraries(lodestone_api PUBLIC lodestone_core)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND LODESTONE_SANITIZER)
+        # GCC's own <regex>, which cpp-httplib uses, sets this off falsely when
+        # sanitizers are on.
+        target_compile_options(lodestone_api PUBLIC -Wno-maybe-uninitialized)
+    endif()
+    if(WIN32)
+        target_compile_definitions(lodestone_api PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
+        target_link_libraries(lodestone_api PUBLIC ws2_32)
+    endif()
+    add_executable(lodestone_server server/main.cpp)
+    target_link_libraries(lodestone_server PRIVATE lodestone_api)
+endif()
+
+# The collection benchmark (docs/SERVICE.md section 6). Needs nothing downloaded.
+option(LODESTONE_BUILD_SERVICE_BENCH "Build the collection benchmark" OFF)
+if(LODESTONE_BUILD_SERVICE_BENCH)
+    add_executable(lodestone_bench_service bench/bench_service.cpp)
+    target_link_libraries(lodestone_bench_service PRIVATE lodestone_core)
 endif()
 
 # The hnswlib comparison (D-040). Off by default: it downloads hnswlib and

@@ -9,6 +9,7 @@ const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const root = path.resolve(site, "..");
 const at = (p) => path.join(root, p);
 const json = (p) => JSON.parse(readFileSync(at(p), "utf8"));
+const jsonl = (p) => readFileSync(at(p), "utf8").trim().split("\n").map((l) => JSON.parse(l));
 const optional = (p) => (existsSync(at(p)) ? json(p) : null);
 const round = (x, d = 1) => (x === null || x === undefined ? null : Number(x.toFixed(d)));
 
@@ -25,13 +26,14 @@ const repro = run3.settings.map((s) => ({
 }));
 
 /* Filtered search: QPS at recall 0.95 by workload and selectivity */
+// Not rounded here: the page rounds once, as the write-ups do.
 const cellsOf = (summary) =>
   summary.cells.map((c) => ({
     dataset: c.dataset,
     workload: c.workload,
     level: c.level,
-    planner: round(c.methods.planner?.qps["0.95"] ?? null),
-    hnswlib: round(c.methods.hnswlib?.qps["0.95"] ?? null),
+    planner: c.methods.planner?.qps["0.95"] ?? null,
+    hnswlib: c.methods.hnswlib?.qps["0.95"] ?? null,
     plannerBest: c.methods.planner?.best_recall ?? null,
     hnswlibBest: c.methods.hnswlib?.best_recall ?? null,
   }));
@@ -54,7 +56,15 @@ const filtered = {
   cells,
 };
 const arxivSummary = optional("results/filtered/arxiv/summary.json");
-const arxiv = arxivSummary && { cells: cellsOf(arxivSummary) };
+// How many queries each arXiv setting had: rare categories have few. Its hnswlib gaps are settings where the first
+// point already took longer than a pass may, not settings that were tried to the end (D-071).
+const arxivPoints = arxivSummary && jsonl("results/filtered/arxiv/arxiv-1m.jsonl");
+const arxiv = arxivSummary && {
+  cells: cellsOf(arxivSummary).map((c) => ({
+    ...c,
+    queries: arxivPoints.find((p) => p.workload === c.workload && p.level === c.level).queries,
+  })),
+};
 
 /* Retrieval quality on BEIR: exact search, then each approximation */
 const BEIR = ["scifact", "nfcorpus", "trec-covid"];
@@ -102,7 +112,7 @@ const finetune = {
 const pq = optional("results/pq/run1/summary.json");
 
 /* The trial registry */
-const trials = readFileSync(at("registry/trials.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+const trials = jsonl("registry/trials.jsonl");
 const studies = new Map();
 for (const t of trials) {
   const name = t.config.study ?? "other";

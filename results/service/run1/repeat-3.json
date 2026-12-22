@@ -1,0 +1,65 @@
+{
+  "repeat": 3,
+  "dataset": "sift-128-euclidean",
+  "binary_commit": "9ce60fe",
+  "utc_start": "2026-12-22T13:24:42Z",
+  "utc_end": "2026-12-22T13:29:39Z",
+  "result": {
+    "records": 200000,
+    "dim": 128,
+    "queries": 1000,
+    "load_seconds": 42.9964,
+    "log_bytes": 106604000.0,
+    "open_from_log_seconds": 41.7585,
+    "checkpoint_seconds": 0.583376,
+    "snapshot_bytes": 134306000.0,
+    "open_from_snapshot_seconds": 0.384695,
+    "single_write_synced": {
+      "n": 2000,
+      "p50_us": 1899.36,
+      "p99_us": 2947.7,
+      "max_us": 9971.64,
+      "mean_us": 1948.14
+    },
+    "single_write_unsynced": {
+      "n": 2000,
+      "p50_us": 314.24,
+      "p99_us": 580.26,
+      "max_us": 695.07,
+      "mean_us": 324.07
+    },
+    "search_alone": {
+      "n": 5000,
+      "p50_us": 140.69,
+      "p99_us": 220.24,
+      "max_us": 3216.13,
+      "mean_us": 140.1
+    },
+    "recall_before_churn": 0.9908,
+    "churn_seconds": 142.63,
+    "search_beside_writer": {
+      "n": 876000,
+      "p50_us": 159.5,
+      "p99_us": 279.21,
+      "max_us": 4526.88,
+      "mean_us": 162.74
+    },
+    "remove_1000": {
+      "n": 200,
+      "p50_us": 100.67,
+      "p99_us": 10668623.84,
+      "max_us": 11059984.46,
+      "mean_us": 415093.71
+    },
+    "insert_1000": {
+      "n": 200,
+      "p50_us": 297050.74,
+      "p99_us": 358500.77,
+      "max_us": 360664.73,
+      "mean_us": 298052.24
+    },
+    "compactions": 9,
+    "recall_after_churn": 0.988,
+    "recall_fresh": 0.9901
+  }
+}

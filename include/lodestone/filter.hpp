@@ -53,9 +53,10 @@ public:
         return ((words_[id >> 6] >> (id & 63U)) & 1U) != 0;
     }
     void set(std::uint32_t id) noexcept { words_[id >> 6] |= std::uint64_t{1} << (id & 63U); }
+    void clear(std::uint32_t id) noexcept { words_[id >> 6] &= ~(std::uint64_t{1} << (id & 63U)); }
     // Keeps only ids that are also in `other` (same size).
     void intersect(const AllowSet& other) noexcept;
-    // Recounts the set bits; call after set() or intersect().
+    // Recounts the set bits; call after set(), clear() or intersect().
     void recount() noexcept;
 
     [[nodiscard]] std::size_t size() const noexcept { return n_; }

@@ -157,9 +157,35 @@ public:
     [[nodiscard]] FilterProbe probe(std::span<const float> query, const AllowSet& allow) const;
     static constexpr std::size_t kProbeFanout = 8;
 
+    // --- Changing the index while it is searched (Collection, D-073) ---
+    //
+    // One thread at a time may call the four functions below that change the
+    // graph; search_shared may run on any number of threads meanwhile and never
+    // waits. Allow sets cover capacity() ids, not size(), which is changing.
+    // Inserting through add_shared alone builds the same graph as add().
+
+    std::uint32_t add_shared(std::span<const float> vector);
+    // Puts a new vector into a released slot. No running search may still be
+    // able to reach the slot.
+    void reuse_shared(std::uint32_t id, std::span<const float> vector);
+    // Relinks every node in `live` that links to one in `dead`, so that no
+    // search starting afterwards reaches a dead node. Links are found locally,
+    // through the dead nodes' own links.
+    void repair_shared(const AllowSet& live, const AllowSet& dead);
+    // Drops the links of a node that nothing links to any more.
+    void release(std::uint32_t id);
+    [[nodiscard]] std::vector<Neighbor> search_shared(std::span<const float> query, std::size_t k,
+                                                      std::size_t ef, const AllowSet& allow,
+                                                      const FilterSearchParams& params = {},
+                                                      FilterSearchStats* stats = nullptr) const;
+
+    // A copy of the vector stored for `id`, which must not be a released slot.
+    [[nodiscard]] std::vector<float> vector_shared(std::uint32_t id) const;
+
     // The whole index as bytes in the format of kHnswFormatVersion, and back.
     [[nodiscard]] std::vector<std::byte> serialize() const;
-    [[nodiscard]] static HnswIndex deserialize(std::span<const std::byte> bytes);
+    // The loaded index has room for max(size, capacity) vectors.
+    [[nodiscard]] static HnswIndex deserialize(std::span<const std::byte> bytes, std::size_t capacity = 0);
     void save(const std::filesystem::path& path) const;
     [[nodiscard]] static HnswIndex load(const std::filesystem::path& path);
 

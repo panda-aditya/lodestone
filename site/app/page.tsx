@@ -9,7 +9,7 @@ import { datasetName, qps, share, signed, workloadName } from "@/lib/format";
 
 const { repro, filtered, arxiv, beir, finetune, pq, registry, demo } = report;
 
-const SELECTIVITY_TICKS = [0.5, 0.1, 0.01, 0.001];
+const SELECTIVITY_TICKS = [0.5, 0.1, 0.01, 0.001, 0.0001, 0.00001];
 const WORKLOAD_ORDER = ["label-rand", "label-pos", "label-neg", "range-rand", "range-pos", "range-neg", "mixed", "cat-own", "cat-rand", "date-own", "date-rand"];
 
 /** The size of what the demo downloads, in MB. */
@@ -30,12 +30,28 @@ function Interval({ g }: { g: Gain }) {
   );
 }
 
-function FilterPanel({ dataset, cells }: { dataset: string; cells: Cell[] }) {
+/** Fewer queries than this and a setting is in the table but not drawn. */
+const ENOUGH = 50;
+type FilterCell = Cell & { queries?: number };
+
+function FilterPanel({ dataset, cells }: { dataset: string; cells: FilterCell[] }) {
   const byWorkload = WORKLOAD_ORDER.map((w) => [w, cells.filter((c) => c.workload === w)] as const).filter(([, rows]) => rows.length > 0);
-  const value = (c: Cell, who: "planner" | "hnswlib") => (c[who] === null ? "never" : qps(c[who]));
+  const timed = dataset === "arxiv-1m";
+  const value = (c: Cell, who: "planner" | "hnswlib") => (c[who] === null ? (timed ? "stopped" : "never") : qps(c[who]));
+  const drawn = (rows: FilterCell[]) => rows.filter((c) => (c.queries ?? ENOUGH) >= ENOUGH);
+  const both = cells.filter((c) => c.planner !== null && c.hnswlib !== null);
   return (
     <div>
       <Legend ours="Lodestone's planner" theirs="hnswlib's filter callback" note="Queries per second at recall@10 0.95, one thread" />
+      {timed && (
+        <p className="prose mb-10">
+          A million abstracts, filtered by the papers&apos; own categories and dates, with planner settings that were not fitted
+          to them. Lodestone reaches recall 0.95 at all {cells.filter((c) => c.planner !== null).length} settings and is faster at{" "}
+          {both.filter((c) => c.planner! > c.hnswlib!).length} of the {both.length} where hnswlib does too. hnswlib was stopped at
+          the other {cells.length - both.length} by the 30-second limit on a pass, so its gaps here are a matter of time, not of
+          recall. Settings with fewer than {ENOUGH} queries are in the table only.
+        </p>
+      )}
       <div className="grid gap-x-10 gap-y-12 md:grid-cols-2">
         {byWorkload.map(([w, rows]) => (
           <figure key={w}>
@@ -48,11 +64,11 @@ function FilterPanel({ dataset, cells }: { dataset: string; cells: Cell[] }) {
               yFormat="qps"
               xLog
               reversed
-              xTicks={SELECTIVITY_TICKS.filter((t) => rows.some((r) => r.level <= t) && rows.some((r) => r.level >= t))}
-              missing="never reaches 0.95"
+              xTicks={SELECTIVITY_TICKS.filter((t) => drawn(rows).some((r) => r.level <= t) && drawn(rows).some((r) => r.level >= t))}
+              missing={timed ? "stopped at 30 s" : "never reaches 0.95"}
               series={[
-                { name: "Lodestone", points: rows.map((r) => [r.level, r.planner]) },
-                { name: "hnswlib", reference: true, points: rows.map((r) => [r.level, r.hnswlib]) },
+                { name: "Lodestone", points: drawn(rows).map((r) => [r.level, r.planner]) },
+                { name: "hnswlib", reference: true, points: drawn(rows).map((r) => [r.level, r.hnswlib]) },
               ]}
             />
           </figure>
@@ -66,6 +82,7 @@ function FilterPanel({ dataset, cells }: { dataset: string; cells: Cell[] }) {
               <tr>
                 <th>Filter</th>
                 <th className="n">Passing</th>
+                {timed && <th className="n">Queries</th>}
                 <th className="n">Lodestone QPS</th>
                 <th className="n">hnswlib QPS</th>
               </tr>
@@ -78,6 +95,7 @@ function FilterPanel({ dataset, cells }: { dataset: string; cells: Cell[] }) {
                     <tr key={`${w}-${c.level}`}>
                       <td>{workloadName(w)}</td>
                       <td className="n">{share(c.level)}</td>
+                      {timed && <td className="n">{c.queries}</td>}
                       <td className="n">{value(c, "planner")}</td>
                       <td className="n">{value(c, "hnswlib")}</td>
                     </tr>
@@ -566,9 +584,12 @@ sections.push({
     <ul className="prose flex list-disc flex-col gap-3 pl-5">
       <li>Everything was measured on one laptop, single-threaded. None of it is claimed for other hardware.</li>
       <li>Filtered speeds leave out the time to work out which vectors pass, for every method alike. The README reports it separately.</li>
-      <li>The planner&apos;s thresholds were fitted for each dataset. A new collection would need its own.</li>
+      <li>The planner&apos;s thresholds were fitted for each dataset except arXiv, where fitted ones might do better.</li>
       <li>Compressed search can&apos;t be combined with a filter yet.</li>
-      <li>It is a library that holds its index in memory on one machine, not a database.</li>
+      <li>
+        It runs on one machine and holds its index in memory. A collection takes one writer at a time, and tidying up after
+        removals holds that writer up for about 10 seconds on 200,000 records.
+      </li>
     </ul>
   ),
 });

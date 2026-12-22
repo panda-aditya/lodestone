@@ -50,7 +50,7 @@ export type Report = {
     slower: number;
     cells: Cell[];
   };
-  arxiv: { cells: Cell[] } | null;
+  arxiv: { cells: (Cell & { queries: number })[] } | null;
   beir: { base: Beir[]; ft: Beir[] };
   finetune: {
     pass: boolean;
