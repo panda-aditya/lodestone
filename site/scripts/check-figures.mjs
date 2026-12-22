@@ -10,7 +10,7 @@ const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const root = path.resolve(site, "..");
 const read = (p) => readFileSync(path.join(root, p), "utf8");
 const readme = read("README.md");
-const { repro, filtered, beir, finetune, demo } = JSON.parse(readFileSync(path.join(site, "data", "report.json"), "utf8"));
+const { repro, filtered, beir, finetune, pq, demo } = JSON.parse(readFileSync(path.join(site, "data", "report.json"), "utf8"));
 
 const failures = [];
 let checked = 0;
@@ -76,6 +76,37 @@ for (const b of beir.base) {
 }
 for (const r of beir.base.find((b) => b.dataset === "trec-covid").filtered) {
   expect(`| ${r.s} | ${n(r.allowed)} | ${r.exact.toFixed(4)} | ${interval(r.planner)} |`, `filtered TREC-COVID ${r.s}`, e2e, "results/e2e/README.md");
+}
+
+/* Product quantization: the README's table, every row of its own write-up, and the page's sentences */
+if (pq) {
+  const writeUp = read("results/pq/README.md");
+  const best = (dataset, method, level) =>
+    pq.families
+      .filter((f) => f.dataset === dataset && f.method === method && (method === "hnsw" || f.rerank) && f.qps_at[level] !== null)
+      .reduce((a, b) => (b.qps_at[level] > (a.qps_at[level] ?? 0) ? b : a), { qps_at: {} });
+  const cell = (f, level) => `${n(f.search_bytes_per_vector)} B, ${n(f.qps_at[level])}${f.m ? ` (${f.m}-byte codes)` : ""}`;
+  for (const [name, dataset, level] of [["SIFT-1M", "sift-128-euclidean", "0.95"], ["arXiv-1M (768-d)", "arxiv-1m", "0.95"], ["GloVe", "glove-100-angular", "0.90"]]) {
+    const cells = ["hnsw", "hnsw-pq", "ivf-pq-refine"].map((m) => cell(best(dataset, m, level), level));
+    expect(`| ${name}, ${level} | ${cells.join(" | ")} |`, `compression ${name}`);
+  }
+  const WHO = { hnsw: "Graph, full vectors", "hnsw-pq": "Lodestone graph on codes", "ivf-pq": "FAISS IVF-PQ", "ivf-pq-refine": "FAISS IVF-PQ" };
+  for (const f of pq.families) {
+    const speeds = ["0.80", "0.90", "0.95", "0.99"].map((l) => (f.qps_at[l] === null ? "–" : n(f.qps_at[l]))).join(" | ");
+    const kind = f.m ? (f.rerank ? ", re-ranked" : ", codes only") : "";
+    expect(
+      `| ${WHO[f.method]}${kind} | ${f.m ?? "–"} | ${n(f.search_bytes_per_vector)} | ${f.rerank ? n(f.rerank_bytes_per_vector) : "–"} | ${speeds} | ${f.best_recall.toFixed(4)} |`,
+      `compression ${f.dataset} ${f.family}`, writeUp, "results/pq/README.md",
+    );
+  }
+  for (const level of ["0.80", "0.90", "0.95"]) {
+    const [ours, theirs] = ["hnsw-pq", "ivf-pq-refine"].map((m) => best("glove-100-angular", m, level).qps_at[level] ?? 0);
+    equal(theirs > ours, true, `the page says FAISS is ahead on GloVe, at ${level}`);
+  }
+  const share = ["0.80", "0.90", "0.95", "0.99"].flatMap((l) =>
+    ["sift-128-euclidean", "glove-100-angular", "arxiv-1m"].map((d) => best(d, "hnsw-pq", l).qps_at[l] / best(d, "hnsw", l).qps_at[l]),
+  ).filter(Number.isFinite);
+  expect(`${Math.min(...share).toFixed(2)} to ${Math.max(...share).toFixed(2)} times the speed`, "compressed speed", writeUp, "results/pq/README.md");
 }
 
 /* The demo is the arXiv export, not a stand-in */
