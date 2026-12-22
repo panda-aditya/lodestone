@@ -19,7 +19,7 @@ import json
 import os
 import statistics
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -44,12 +44,17 @@ NLIST = 4096
 NPROBES = (1, 2, 4, 8, 16, 32, 64, 128, 256, 512)
 REFINE = 10  # IndexRefineFlat k_factor: re-rank K * REFINE candidates
 REPEATS = 3
+SHORT_PASS = 1_000
+SLOW_SECONDS = 1.0
 SUBQUANTIZERS = {
     "sift-128-euclidean": (16, 32, 64),
     "glove-100-angular": (10, 20, 50),
     "arxiv-1m": (48, 96, 192),
 }
 REMEASURE = "remeasure"
+
+# search(queries, threads) -> ids
+Search = Callable[[npt.NDArray[np.float32], int], npt.NDArray[np.int64]]
 
 
 def utc_now() -> str:
@@ -92,28 +97,39 @@ def pin(which: set[int] | None) -> None:
         os.sched_setaffinity(0, which)
 
 
-def timed(search: Any) -> tuple[npt.NDArray[np.int64], float, str, str]:
-    """Runs search() REPEATS times on the search CPU; returns its ids, the median
-    seconds and the UTC window of the passes."""
+def measure(
+    search: Search, queries: npt.NDArray[np.float32], gt: npt.NDArray[Any]
+) -> dict[str, Any]:
+    """Recall over every query, then the speed of one core (D-070).
+
+    ``search(queries, threads)`` returns ids. Recall is scored on all queries, searched
+    untimed on the build CPUs: neither library's results depend on the thread count. A
+    timed pass is all the queries, or the first SHORT_PASS of them for a setting so slow
+    that those alone take SLOW_SECONDS. The slow-check pass also warms the caches.
+    """
+    ids = search(queries, BUILD_THREADS)
     pin(cpus("LODESTONE_SEARCH_CPU"))
     try:
-        return _timed(search)
+        start = utc_now()
+        t0 = time.perf_counter()
+        search(queries[:SHORT_PASS], 1)
+        slow = time.perf_counter() - t0 >= SLOW_SECONDS
+        batch = queries[:SHORT_PASS] if slow else queries
+        seconds = []
+        for _ in range(REPEATS):
+            t0 = time.perf_counter()
+            search(batch, 1)
+            seconds.append(time.perf_counter() - t0)
+        end = utc_now()
     finally:
         pin(cpus("LODESTONE_BUILD_CPUS"))
-
-
-def _timed(search: Any) -> tuple[npt.NDArray[np.int64], float, str, str]:
-    start = utc_now()
-    seconds = []
-    ids = None
-    for _ in range(REPEATS):
-        t0 = time.perf_counter()
-        out = search()
-        seconds.append(time.perf_counter() - t0)
-        ids = out if ids is None else ids
-    end = utc_now()
-    assert ids is not None
-    return ids, statistics.median(seconds), start, end
+    return {
+        "recall@10": recall(ids, gt),
+        "qps": batch.shape[0] / statistics.median(seconds),
+        "timed_queries": int(batch.shape[0]),
+        "utc_start": start,
+        "utc_end": end,
+    }
 
 
 def graph(name: str, metric: Any, base: npt.NDArray[np.float32]) -> Any:
@@ -150,18 +166,22 @@ def lodestone_points(
         key = f"hnsw-ef{ef}"
         if only and key not in only:
             continue
-        ids, sec, start, end = timed(lambda ef=ef: base_index.search(queries, K, ef, threads=1)[0])
+
+        def search_full(
+            q: npt.NDArray[np.float32], threads: int, ef: int = ef
+        ) -> npt.NDArray[np.int64]:
+            ids: npt.NDArray[np.int64] = base_index.search(q, K, ef, threads=threads)[0]
+            return ids
+
+        result = measure(search_full, queries, gt)
         yield {
             **point_base,
             "key": key,
             "method": "hnsw",
             "ef": ef,
-            "recall@10": recall(ids, gt),
-            "qps": queries.shape[0] / sec,
             "search_bytes": int(base_index.memory_bytes()),
             "rerank_bytes": 0,
-            "utc_start": start,
-            "utc_end": end,
+            **result,
         }
     for m in SUBQUANTIZERS[name]:
         keys = [f"hnsw-pq{m}-ef{ef}-r{r}" for ef in EFS for r in (0, ef)]
@@ -178,11 +198,18 @@ def lodestone_points(
                 key = f"hnsw-pq{m}-ef{ef}-r{rerank}"
                 if only and key not in only:
                     continue
-                ids, sec, start, end = timed(
-                    lambda ef=ef, rerank=rerank, ix=index: ix.search(
-                        queries, K, ef, rerank, threads=1
-                    )[0]
-                )
+
+                def search_codes(
+                    q: npt.NDArray[np.float32],
+                    threads: int,
+                    ef: int = ef,
+                    rerank: int = rerank,
+                    ix: Any = index,
+                ) -> npt.NDArray[np.int64]:
+                    ids: npt.NDArray[np.int64] = ix.search(q, K, ef, rerank, threads=threads)[0]
+                    return ids
+
+                result = measure(search_codes, queries, gt)
                 yield {
                     **point_base,
                     "key": key,
@@ -190,14 +217,12 @@ def lodestone_points(
                     "m": m,
                     "ef": ef,
                     "rerank": rerank,
-                    "recall@10": recall(ids, gt),
-                    "qps": queries.shape[0] / sec,
                     "search_bytes": int(index.search_bytes),
                     "rerank_bytes": int(index.rerank_bytes) if rerank else 0,
                     "train_encode_seconds": round(train_seconds, 1),
-                    "utc_start": start,
-                    "utc_end": end,
+                    **result,
                 }
+        del pq, index  # each holds its own copy of the vectors: free it before the next
 
 
 def read_full(name: str) -> npt.NDArray[np.float32]:
@@ -243,7 +268,6 @@ def faiss_points(
         train_seconds = time.perf_counter() - t0
         refine = faiss.IndexRefineFlat(ivf, faiss.swig_ptr(base))
         refine.k_factor = REFINE
-        faiss.omp_set_num_threads(1)
         code_bytes = ivf.ntotal * (m + 8)  # code and 8-byte id per vector
         search_bytes = code_bytes + NLIST * d * 4 + m * 256 * (d // m) * 4
         for nprobe in NPROBES:
@@ -252,7 +276,15 @@ def faiss_points(
                 key = f"ivfpq{m}-np{nprobe}-{variant}"
                 if only and key not in only:
                     continue
-                ids, sec, start, end = timed(lambda index=index: index.search(q, K)[1])
+
+                def search(
+                    batch: npt.NDArray[np.float32], threads: int, index: Any = index
+                ) -> npt.NDArray[np.int64]:
+                    faiss.omp_set_num_threads(threads)
+                    ids: npt.NDArray[np.int64] = index.search(batch, K)[1]
+                    return ids
+
+                result = measure(search, q, gt)
                 yield {
                     "dataset": name,
                     "key": key,
@@ -260,14 +292,11 @@ def faiss_points(
                     "m": m,
                     "nlist": NLIST,
                     "nprobe": nprobe,
-                    "recall@10": recall(ids, gt),
-                    "qps": q.shape[0] / sec,
                     "search_bytes": int(search_bytes),
                     "rerank_bytes": int(base.nbytes) if variant == "refine" else 0,
                     "train_encode_seconds": round(train_seconds, 1),
                     "faiss_version": faiss.__version__,
-                    "utc_start": start,
-                    "utc_end": end,
+                    **result,
                 }
         faiss.omp_set_num_threads(BUILD_THREADS)
 
