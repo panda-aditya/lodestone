@@ -13,6 +13,7 @@ FetchContent_MakeAvailable(googletest)
 add_executable(lodestone_tests
     bin_io_test.cpp
     build_info_test.cpp
+    collection_test.cpp
     distance_test.cpp
     exact_search_test.cpp
     filter_test.cpp
