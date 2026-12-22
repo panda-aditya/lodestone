@@ -28,6 +28,18 @@ export type Beir = {
   filtered: { s: number; allowed: number; exact: number; planner: Gain; navigate: Gain; traverse: Gain }[];
   pq: { m: number; rerank: number; bytes: number; ann: number; ndcg: Gain }[];
 };
+export type PqFamily = {
+  dataset: string;
+  family: string;
+  method: "hnsw" | "hnsw-pq" | "ivf-pq" | "ivf-pq-refine";
+  m: number | null;
+  rerank: boolean;
+  search_bytes_per_vector: number;
+  rerank_bytes_per_vector: number;
+  best_recall: number;
+  front: [number, number, number][];
+  qps_at: Record<string, number | null>;
+};
 export type Report = {
   repro: Repro[];
   filtered: {
@@ -45,7 +57,7 @@ export type Report = {
     datasets: { dataset: string; queries: number; base: number; ft: number; ndcg: Gain; recall: Gain; outcome: string }[];
     judged: { base: number; ft: number; condensed: Gain };
   };
-  pq: unknown;
+  pq: { levels: number[]; families: PqFamily[] } | null;
   registry: { trials: number; head: string; seq: number; studies: { study: string; trials: number; first: string; last: string }[] };
   demo: { papers: number; dim: number } | null;
 };
