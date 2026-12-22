@@ -4,13 +4,13 @@ import Demo from "@/components/Demo";
 import Picker from "@/components/Picker";
 import Plot, { Legend } from "@/components/Plot";
 import { Block, Footer, type Section, SiteHeader, Source, Stat } from "@/components/Site";
-import { type Cell, type Gain, report } from "@/lib/data";
+import { type Cell, type Gain, type PqFamily, report } from "@/lib/data";
 import { datasetName, qps, share, signed, workloadName } from "@/lib/format";
 
-const { repro, filtered, beir, finetune, registry, demo } = report;
+const { repro, filtered, arxiv, beir, finetune, pq, registry, demo } = report;
 
 const SELECTIVITY_TICKS = [0.5, 0.1, 0.01, 0.001];
-const WORKLOAD_ORDER = ["label-rand", "label-pos", "label-neg", "range-rand", "range-pos", "range-neg", "mixed"];
+const WORKLOAD_ORDER = ["label-rand", "label-pos", "label-neg", "range-rand", "range-pos", "range-neg", "mixed", "cat-own", "cat-rand", "date-own", "date-rand"];
 
 /** The size of what the demo downloads, in MB. */
 function demoMegabytes(): string {
@@ -30,9 +30,8 @@ function Interval({ g }: { g: Gain }) {
   );
 }
 
-function FilterPanel({ dataset }: { dataset: string }) {
-  const cells = filtered.cells.filter((c) => c.dataset === dataset);
-  const byWorkload = WORKLOAD_ORDER.map((w) => [w, cells.filter((c) => c.workload === w)] as const);
+function FilterPanel({ dataset, cells }: { dataset: string; cells: Cell[] }) {
+  const byWorkload = WORKLOAD_ORDER.map((w) => [w, cells.filter((c) => c.workload === w)] as const).filter(([, rows]) => rows.length > 0);
   const value = (c: Cell, who: "planner" | "hnswlib") => (c[who] === null ? "never" : qps(c[who]));
   return (
     <div>
@@ -125,6 +124,79 @@ function ReproPanel({ dataset }: { dataset: string }) {
   );
 }
 
+/** One dataset's compressed indexes: speed by recall at each code size, then every method as a table. */
+function CompressionPanel({ dataset, families }: { dataset: string; families: PqFamily[] }) {
+  const sizes = [...new Set(families.map((f) => f.m).filter((m) => m !== null))].sort((a, b) => a - b);
+  const of = (method: PqFamily["method"], m: number, rerank: boolean) =>
+    families.find((f) => f.method === method && f.m === m && f.rerank === rerank);
+  const line = (f: PqFamily | undefined) => (f?.front ?? []).map(([recall, speed]) => [recall, speed] as [number, number]);
+  const pair = (m: number) => [line(of("hnsw-pq", m, true)), line(of("ivf-pq-refine", m, true))] as const;
+  const ticks = (m: number) => {
+    const recalls = pair(m).flat().map((p) => p[0]);
+    return [0.2, 0.4, 0.6, 0.8, 0.9, 1].filter((t) => t >= Math.min(...recalls) && t <= Math.max(...recalls));
+  };
+  const at = (f: PqFamily, level: string) => (f.qps_at[level] === null ? "never" : qps(f.qps_at[level]!));
+  return (
+    <div>
+      <Legend ours="Lodestone's graph on codes" theirs="FAISS IVF-PQ" note="Both re-ranked with the full vectors, one thread" />
+      <div className="grid gap-x-10 gap-y-12 md:grid-cols-2">
+        {sizes.map((m) => (
+          <figure key={m}>
+            <figcaption className="mb-3 font-medium">{m} bytes per code</figcaption>
+            <Plot
+              label={`Queries per second by recall@10 with ${m}-byte codes, ${datasetName(dataset)}`}
+              xLabel="Recall@10"
+              yLabel="queries per second"
+              xFormat="recall"
+              yFormat="qps"
+              xTicks={ticks(m)}
+              series={[
+                { name: "Lodestone", points: pair(m)[0] },
+                { name: "FAISS IVF-PQ", reference: true, points: pair(m)[1] },
+              ]}
+            />
+          </figure>
+        ))}
+      </div>
+      <details className="data mt-8">
+        <summary>Every method as a table</summary>
+        <div className="mt-3 overflow-x-auto">
+          <table className="tbl min-w-[720px]">
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th className="n">Searched, bytes per vector</th>
+                <th className="n">Kept for re-ranking</th>
+                <th className="n">QPS at 0.90</th>
+                <th className="n">QPS at 0.95</th>
+                <th className="n">Best recall</th>
+              </tr>
+            </thead>
+            <tbody>
+              {families.map((f) => (
+                <tr key={f.family}>
+                  <td>{pqName(f)}</td>
+                  <td className="n">{f.search_bytes_per_vector.toFixed(0)}</td>
+                  <td className="n">{f.rerank ? f.rerank_bytes_per_vector.toFixed(0) : "none"}</td>
+                  <td className="n">{at(f, "0.90")}</td>
+                  <td className="n">{at(f, "0.95")}</td>
+                  <td className="n">{f.best_recall.toFixed(3)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  );
+}
+
+function pqName(f: PqFamily): string {
+  if (f.method === "hnsw") return "Lodestone, full vectors";
+  const who = f.method === "hnsw-pq" ? "Lodestone graph" : "FAISS IVF-PQ";
+  return `${who}, ${f.m}-byte codes${f.rerank ? ", re-ranked" : ""}`;
+}
+
 const sections: (Section & { title: string; intro: React.ReactNode; body: React.ReactNode })[] = [];
 
 if (demo) {
@@ -201,7 +273,10 @@ sections.push({
       </div>
       <Picker
         label="Dataset"
-        panels={["sift-128-euclidean", "glove-100-angular"].map((d) => ({ name: datasetName(d), content: <FilterPanel dataset={d} /> }))}
+        panels={["sift-128-euclidean", "glove-100-angular", "arxiv-1m"]
+          .map((d) => ({ d, cells: [...filtered.cells, ...(arxiv?.cells ?? [])].filter((c) => c.dataset === d) }))
+          .filter(({ cells }) => cells.length > 0)
+          .map(({ d, cells }) => ({ name: datasetName(d), content: <FilterPanel dataset={d} cells={cells} /> }))}
       />
       <Source path="results/filtered/README.md">Method, ablations and every setting ↗</Source>
     </>
@@ -230,6 +305,33 @@ sections.push({
     </>
   ),
 });
+
+if (pq) {
+  sections.push({
+    id: "compression",
+    label: "Compression",
+    title: "Smaller vectors",
+    intro: (
+      <>
+        Product quantization replaces each vector with a short code, so the part of the index a search touches shrinks. The
+        order it gives is approximate; re-ranking the best candidates with the full vectors repairs most of that, if there is
+        somewhere to keep them.
+      </>
+    ),
+    body: (
+      <>
+        <Picker
+          label="Dataset"
+          panels={["sift-128-euclidean", "glove-100-angular", "arxiv-1m"]
+            .map((d) => ({ d, families: pq.families.filter((f) => f.dataset === d) }))
+            .filter(({ families }) => families.length > 0)
+            .map(({ d, families }) => ({ name: datasetName(d), content: <CompressionPanel dataset={d} families={families} /> }))}
+        />
+        <Source path="results/pq/README.md">Method and every setting ↗</Source>
+      </>
+    ),
+  });
+}
 
 const covid = beir.base.find((b) => b.dataset === "trec-covid")!;
 sections.push({
