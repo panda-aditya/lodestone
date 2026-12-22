@@ -2,8 +2,6 @@
 
 Phase 4 measured one approximation, the HNSW graph, on BEIR ([`results/retrieval/`](../retrieval/README.md)). This page measures the other two the engine makes, filtered search and product quantization, the same way. For each, the question is how much nDCG@10 and recall@100 a person searching loses against exact search over the same embeddings. All intervals are 95% paired bootstrap intervals over queries (10,000 resamples, seed 0). Every setting is recorded in the trial registry before its result was read: studies `e2e-filtered-<tag>` and `e2e-pq-<tag>`.
 
-<!-- FT-SUMMARY -->
-
 ## Filters (D-066)
 
 **Setup.**
@@ -44,7 +42,7 @@ Phase 4 measured one approximation, the HNSW graph, on BEIR ([`results/retrieval
 |---|---:|---:|---:|---|---:|---|
 | SciFact | 48 | 468 | 0.679 | −0.0813 [−0.1051, −0.0584] | 0.928 | +0.0000 [+0.0000, +0.0000] |
 | SciFact | 96 | 516 | 0.776 | −0.0217 [−0.0394, −0.0044] | 0.980 | +0.0000 [+0.0000, +0.0000] |
-| SciFact | 192 | 612 | 0.882 | −0.0054 [−0.0145, +0.0030] | 0.999 | +0.0000 [+0.0000, +0.0000] |
+| SciFact | 192 | 612 | 0.881 | −0.0054 [−0.0145, +0.0030] | 0.998 | +0.0000 [+0.0000, +0.0000] |
 | NFCorpus | 48 | 533 | 0.658 | −0.0317 [−0.0436, −0.0198] | 0.902 | −0.0020 [−0.0049, −0.0002] |
 | NFCorpus | 96 | 581 | 0.765 | −0.0124 [−0.0206, −0.0042] | 0.969 | −0.0004 [−0.0012, +0.0005] |
 | NFCorpus | 192 | 677 | 0.875 | −0.0087 [−0.0143, −0.0034] | 0.991 | −0.0015 [−0.0043, +0.0000] |
@@ -58,6 +56,36 @@ The full index takes 3,337 to 3,338 bytes per document. On the small corpora the
 - **Re-ranking the beam recovers nearly all of it.** With the re-rank, the largest loss is 0.0020 (NFCorpus, m = 48), and the re-rank reads 256 full vectors per query.
 - **Recall@100 is not fully recovered at m = 48.** TREC-COVID's ANN recall@100 stays at 0.76 with the re-rank: the walk on coarse codes never reaches a quarter of the true top 100. nDCG@10 doesn't notice, because the top 10 are found, but recall@100 drops from 0.1406 to 0.1314 (Δ −0.0093 [−0.0147, −0.0044]).
 
+## The fine-tuned model
+
+The same loop was run on the embeddings of the fine-tuned model ([`results/finetune/`](../finetune/README.md)), each compared with exact search over those same embeddings. The graph alone, at ef 256, changes nDCG@10 by +0.0000 on all three datasets, so Phase 4's criterion holds for this model too (`../retrieval/ft/`).
+
+| TREC-COVID, s | Allowed | Exact nDCG@10 | Planner v2 Δ [95% CI] | hnswlib walk Δ | Neighbours-of-neighbours walk Δ |
+|---:|---:|---:|---|---|---|
+| 0.5 | 85,666 | 0.6813 | +0.0000 [+0.0000, +0.0000] | +0.0000 | +0.0000 [+0.0000, +0.0000] |
+| 0.2 | 34,266 | 0.5913 | +0.0001 [+0.0000, +0.0002] | +0.0000 | +0.0001 [+0.0000, +0.0002] |
+| 0.1 | 17,133 | 0.5060 | +0.0005 [+0.0000, +0.0016] | +0.0000 | +0.0005 [+0.0000, +0.0016] |
+| 0.05 | 8,567 | 0.4226 | −0.0033 [−0.0086, +0.0000] | +0.0000 | −0.0033 [−0.0086, +0.0000] |
+| 0.02 | 3,427 | 0.3972 | +0.0000 [+0.0000, +0.0000] | +0.0000 | −0.0054 [−0.0169, +0.0014] |
+| 0.01 | 1,713 | 0.3708 | +0.0000 [+0.0000, +0.0000] | +0.0000 | −0.0678 [−0.1213, −0.0251] |
+
+| Dataset | m | Bytes/doc searched | Codes only: ANN recall@100 | nDCG@10 Δ [95% CI] | With re-rank: ANN recall@100 | nDCG@10 Δ [95% CI] |
+|---|---:|---:|---:|---|---:|---|
+| SciFact | 48 | 468 | 0.770 | −0.0470 [−0.0677, −0.0278] | 0.976 | +0.0000 [+0.0000, +0.0000] |
+| SciFact | 96 | 516 | 0.861 | −0.0164 [−0.0280, −0.0052] | 0.997 | +0.0000 [+0.0000, +0.0000] |
+| SciFact | 192 | 612 | 0.928 | −0.0074 [−0.0162, +0.0009] | 1.000 | +0.0000 [+0.0000, +0.0000] |
+| NFCorpus | 48 | 533 | 0.748 | −0.0335 [−0.0495, −0.0181] | 0.968 | −0.0002 [−0.0006, +0.0000] |
+| NFCorpus | 96 | 581 | 0.843 | −0.0135 [−0.0241, −0.0043] | 0.995 | +0.0000 [+0.0000, +0.0000] |
+| NFCorpus | 192 | 677 | 0.922 | −0.0011 [−0.0052, +0.0033] | 0.998 | −0.0003 [−0.0008, +0.0000] |
+| TREC-COVID | 48 | 321 | 0.565 | −0.1002 [−0.1569, −0.0466] | 0.797 | +0.0019 [−0.0070, +0.0128] |
+| TREC-COVID | 96 | 369 | 0.738 | −0.0194 [−0.0558, +0.0177] | 0.955 | +0.0000 [+0.0000, +0.0000] |
+| TREC-COVID | 192 | 465 | 0.875 | +0.0058 [−0.0127, +0.0245] | 0.996 | +0.0000 [+0.0000, +0.0000] |
+
+- **Filters.** On TREC-COVID the planner's largest change is −0.0033, at 0.05, and every interval includes zero. On SciFact and NFCorpus the planner changes nothing at any selectivity.
+- **Compression.** Codes alone cost quality again, up to 0.100 at m = 48 on TREC-COVID, and the re-rank recovers it: the largest loss left is 0.0003. As with bge-base, TREC-COVID's recall@100 at m = 48 stays lower after the re-rank (Δ −0.0093 [−0.0153, −0.0041]).
+- **These vectors compress a little better.** With codes alone, ANN recall@100 is higher than bge-base's in all nine settings, by 0.04 to 0.09. Why was not tested.
+- **The choice of model matters more than the engine's approximations.** On TREC-COVID the fine-tuned model loses 0.069 nDCG@10 to bge-base; with a filter or re-ranked compression, no setting of the planner loses more than 0.0033 to exact search.
+
 ## Reproduce
 
 ```bash
@@ -66,4 +94,4 @@ python -m lodestone.e2e pq trec-covid --tag base
 python -m lodestone.e2e report --tag base
 ```
 
-Results: `<tag>/<dataset>-filtered.json` and `<tag>/<dataset>-pq.json`.
+The fine-tuned model's results use `--tag ft`. Results: `<tag>/<dataset>-filtered.json` and `<tag>/<dataset>-pq.json`.

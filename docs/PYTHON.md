@@ -50,7 +50,7 @@ index.save("index.lodestone")
 same = _core.HnswIndex.load("index.lodestone")
 
 pq = _core.ProductQuantizer.train(index, m=96, seed=0)  # 96 bytes per vector
-codes = _core.PqIndex(index, pq)                         # compact links + codes
+codes = _core.PqIndex(index, pq)  # compact links + codes
 ids, dists = codes.search(queries, k=10, ef=128, rerank=128)  # rerank=0: codes only
 ```
 
