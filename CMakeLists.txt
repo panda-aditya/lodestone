@@ -65,9 +65,11 @@ endif()
 add_library(lodestone_core
     src/bin_io.cpp
     src/build_info.cpp
+    src/collection.cpp
     src/cpu_features.cpp
     src/distance.cpp
     src/distance_scalar.cpp
+    src/durable_file.cpp
     src/exact_search.cpp
     src/filter.cpp
     src/hnsw.cpp
