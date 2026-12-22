@@ -27,6 +27,7 @@ No `-march=native`: the distance kernels pick AVX2 or AVX-512 at run time (`incl
 6. **What is timed.** Search only, per query, single-threaded unless stated: queries per second is the number of queries divided by the wall time of the pass (`std::chrono::steady_clock`). Index build time is reported separately.
 7. **Comparisons are interleaved.** When two implementations are compared, both are built in one process and their timed passes alternate (A B, B A, A B, …), so drift in the machine's speed falls on both alike (D-043). Timing one for 10–20 minutes and then the other let that drift pick a winner, by 10–30% here.
 8. **Outside load is logged.** `scripts/load_sampler.ps1` records the CPU used by Windows processes other than the WSL2 VM every 5 s during a sweep, and each search block carries its UTC start and end. A setting run under more outside load than its protocol allows is measured once more, and the load is reported with the result.
+9. **Paging is logged.** Windows can move WSL2's memory to its compressed store or page file without WSL2 showing it, and a search then runs 100 times slower at no CPU load. The sampler also logs the pages a second that Windows reads back, and the arXiv filter sweep measures again any setting where the mean is above 2,000 (D-078). Sets too large to hold two indexes are measured with one index in memory at a time, alternating between the libraries at every level.
 
 ## Recall
 

@@ -32,6 +32,8 @@ from lodestone.hnsw_repro import (
     Point,
     load_during,
     load_samples,
+    paging_during,
+    paging_samples,
     pareto,
     parse_utc,
     qps_at,
@@ -87,12 +89,22 @@ def windows(rows: list[dict[str, Any]]) -> dict[Cell, tuple[Any, Any]]:
     return out
 
 
+def spans(rows: list[dict[str, Any]], key: Cell) -> list[tuple[Any, Any]]:
+    """When each point of a cell was measured. Between two methods an index may be loading."""
+    return sorted(
+        {(parse_utc(r["utc_start"]), parse_utc(r["utc_end"])) for r in rows if cell(r) == key}
+    )
+
+
 def flagged(raw: Path) -> list[Cell]:
     samples = load_samples(raw)
+    paging = paging_samples(raw)
     out = []
-    for key, (start, end) in sorted(windows(load_points(raw)).items()):
+    rows = load_points(raw)
+    for key, (start, end) in sorted(windows(rows).items()):
         load = load_during(samples, start, end)
-        if load is not None and load["flagged"]:
+        paged = paging_during(paging, spans(rows, key))
+        if (load and load["flagged"]) or (paged and paged["flagged"]):
             out.append(key)
     return out
 
@@ -265,7 +277,12 @@ def calibrate(rows: list[dict[str, Any]]) -> dict[str, Any]:
 # ---- Report (section 5.7) -------------------------------------------------------------------
 
 
-def report(rows: list[dict[str, Any]], samples: list[Any], remeasured: set[Cell]) -> dict[str, Any]:
+def report(
+    rows: list[dict[str, Any]],
+    samples: list[Any],
+    remeasured: set[Cell],
+    paging: list[Any] | None = None,
+) -> dict[str, Any]:
     c = curves(rows)
     win = windows(rows)
     cells = sorted({k[0] for k in c})
@@ -280,6 +297,8 @@ def report(rows: list[dict[str, Any]], samples: list[Any], remeasured: set[Cell]
             "load": load,
             "methods": {},
         }
+        if paging:  # logged since D-078
+            entry["paging"] = paging_during(paging, spans(rows, cl))
         for (key, method), cv in c.items():
             if key == cl:
                 entry["methods"][method] = {
@@ -350,7 +369,7 @@ def report(rows: list[dict[str, Any]], samples: list[Any], remeasured: set[Cell]
         "still_flagged": [
             [e["dataset"], e["workload"], e["level"]]
             for e in table
-            if e["load"] and e["load"]["flagged"]
+            if any(e.get(k) and e[k]["flagged"] for k in ("load", "paging"))
         ],
         "cells": table,
     }
@@ -391,7 +410,7 @@ def main(argv: list[str] | None = None) -> int:
     result = (
         calibrate(rows)
         if args.command == "calibrate"
-        else report(rows, load_samples(args.raw), remeasured)
+        else report(rows, load_samples(args.raw), remeasured, paging_samples(args.raw))
     )
     text = json.dumps(result, indent=2) + "\n"
     if args.out:

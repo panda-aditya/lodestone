@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 
 from lodestone import filter_eval as fe
+from lodestone import hnsw_repro as hr
 from lodestone.hnsw_repro import Point
 from lodestone.registry import Registry
 
@@ -132,3 +133,19 @@ def test_remeasured_cells_replace_the_first_measurement(tmp_path: Path) -> None:
     rows, replaced = fe.load_with_remeasure(raw)
     assert replaced == {("sift-128-euclidean", "label-rand", 0.01)}
     assert sorted(r["qps_median"] for r in rows) == [3500.0, 5000.0]
+
+
+def test_a_cell_that_windows_paged_out_is_flagged(tmp_path: Path) -> None:
+    (tmp_path / "arxiv-1m.jsonl").write_text(
+        json.dumps(row("planner", 0.1, 64, 0.97, 900.0, dataset="arxiv-1m")) + "\n"
+    )
+    load = tmp_path / "load.csv"
+    load.write_text("utc,other_cpus,pages_in_per_s\n2026-12-16T10:00:30Z,0.100,12000\n")
+    assert fe.flagged(tmp_path) == [("arxiv-1m", "label-rand", 0.1)]
+    rows = fe.load_points(tmp_path)
+    out = fe.report(rows, hr.load_samples(tmp_path), set(), hr.paging_samples(tmp_path))
+    assert out["still_flagged"] == [["arxiv-1m", "label-rand", 0.1]]
+    load.write_text("utc,other_cpus,pages_in_per_s\n2026-12-16T10:00:30Z,0.100,20\n")
+    assert fe.flagged(tmp_path) == []
+    load.write_text("utc,other_cpus\n2026-12-16T10:00:30Z,0.100\n")  # before D-078
+    assert fe.flagged(tmp_path) == []
