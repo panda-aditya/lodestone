@@ -36,6 +36,7 @@ from lodestone.registry import Registry
 LEVELS = [x / 100 for x in range(80, 100)]  # recall 0.80 ... 0.99
 THRESHOLD = 0.80  # D-012: Lodestone's QPS at least 80% of hnswlib's
 LOAD_LIMIT = 1.0  # D-043: mean outside load, in logical CPUs, above which a setting is flagged
+PAGE_LIMIT = 2000.0  # D-078: mean pages a second read from disk above which a setting is flagged
 SAMPLE_SECONDS = 5  # each load sample covers the 5 s before its timestamp
 REMEASURE_DIR = "remeasure"
 
@@ -96,9 +97,35 @@ def load_samples(raw: Path) -> list[tuple[datetime, float]]:
     samples = []
     for line in path.read_text(encoding="utf-8").splitlines()[1:]:
         if line.strip():
-            when, cpus = line.split(",")
+            when, cpus = line.split(",")[:2]
             samples.append((parse_utc(when.strip()), float(cpus)))
     return samples
+
+
+def paging_samples(raw: Path) -> list[tuple[datetime, float]]:
+    """RUN/load.csv: (UTC time, pages a second Windows read from disk); [] before D-078."""
+    path = raw / "load.csv"
+    if not path.exists():
+        return []
+    rows = [line.split(",") for line in path.read_text(encoding="utf-8").splitlines()[1:]]
+    return [(parse_utc(r[0].strip()), float(r[2])) for r in rows if len(r) == 3]
+
+
+def paging_during(
+    samples: list[tuple[datetime, float]], spans: list[tuple[datetime, datetime]]
+) -> dict[str, Any] | None:
+    """Mean and largest page-in rate over the samples that overlap any of the spans."""
+    reach = timedelta(seconds=SAMPLE_SECONDS)
+    inside = [v for when, v in samples if any(a < when < b + reach for a, b in spans)]
+    if not inside:
+        return None
+    mean = sum(inside) / len(inside)
+    return {
+        "mean": mean,
+        "max": max(inside),
+        "samples": len(inside),
+        "flagged": mean > PAGE_LIMIT,
+    }
 
 
 def search_windows(runs: list[dict[str, Any]]) -> dict[tuple[str, int], tuple[datetime, datetime]]:

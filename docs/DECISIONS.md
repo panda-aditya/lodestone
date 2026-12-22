@@ -537,3 +537,13 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
   - **The browser must agree with the native engine.** The WebAssembly build has to arrive at the native index checksum and return the same ids for all 960 preset searches, or the site is not published.
   - **The planner's thresholds in the demo are illustrative**, set for a collection this small and not fitted; the page says that a scan is often quickest at this size.
 - **Reason:** A reader can try a filter and see which plan ran, and nothing on the page can drift from what was measured.
+
+### D-078: The arXiv filter sweep is measured again, one index in memory at a time
+- **Date:** 2026-12-22
+- **Question:** The first arXiv filter run (study `filter-arxiv`) reported Lodestone scanning 1,160 vectors at 9.9 QPS on `date-rand` and at 1,636 QPS on `date-own`. What went wrong, and how is it measured instead?
+- **Answer:** Amends D-071; its planner parameters, queries, levels and stopping rules are unchanged.
+  - **Cause.** Two 3.3 GB indexes, a second copy of each while loading, and the cached files took WSL2 to its 12 GB limit on a laptop with 15.2 GB. Windows moved WSL2's memory to its compressed store, and a distance took 50 to 230 µs in the affected settings instead of 0.45. WSL2's own counters and the outside CPU load showed nothing. A trial of two of the settings on calibration queries reproduced it, with Windows reading back 5,000 to 50,000 pages a second and 10 GB in its compressed store. The run is invalid for both libraries. Its lines stay in `results/filtered/arxiv-paged/` and in the registry, and none of its figures are reported.
+  - **One index at a time.** Each level is measured by one process per library, in alternating order (planner then hnswlib, then hnswlib then planner), each under a 5 GB memory cap that stops the file cache from growing. This gives up D-043's interleaving of passes; drift is shared only from level to level.
+  - **An untimed read of the whole index** comes before the warm-up, so a cold start can't trip the 30 s cap.
+  - **Paging is logged** beside outside load, and a setting with a mean above 2,000 pages a second read back is measured again. In a trial on calibration queries, settings that ran at normal speed averaged up to about 1,200, and paged ones 5,000 to 50,000.
+- **Reason:** The two libraries can't share this laptop's memory at 1M x 768, and a comparison made while one of them is paged out says nothing about either. The earlier sweeps are not affected: SIFT, GloVe and YFCC indexes are under 1 GB each, and the arXiv compression sweep held one index at a time, with speeds that change smoothly from one setting to the next.

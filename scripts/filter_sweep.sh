@@ -31,6 +31,7 @@
 #
 # DATASETS and WORKLOADS narrow the sweep, e.g.
 #   DATASETS=sift-128-euclidean WORKLOADS="label-rand label-neg" ...
+# and with ONE_AT_A_TIME=1 so does LEVELS="0.02 0.001".
 set -euo pipefail
 
 OUT=${1:?usage: SPLIT=calib|test METHODS=... scripts/filter_sweep.sh OUT_DIR}
@@ -54,6 +55,15 @@ MAX_PASS_SECONDS=${MAX_PASS_SECONDS:-60}
 SAMPLE_SKIP=${SAMPLE_SKIP:-0}         # D-053: 1000 for the second test sample
 PER_QUERY=${PER_QUERY:-0}             # D-055: 1 for the replay's calibration run
 STOP_RECALL=${STOP_RECALL:-0}   # D-052: 0.99 on the test split, 0 (off) for calibration
+ONE_AT_A_TIME=${ONE_AT_A_TIME:-0}     # D-078: 1 keeps one index in memory, for sets of several GB
+CAP=()
+SETTLE_SECONDS=0
+if [[ "$ONE_AT_A_TIME" == 1 ]]; then
+    SETTLE_SECONDS=6   # above the sampler's 5 s
+    # Without a cap the file cache grows until Windows pages WSL2's memory out.
+    MEMORY_MAX=${MEMORY_MAX:-5G}
+    CAP=(systemd-run --user --scope --quiet -p "MemoryMax=$MEMORY_MAX" -p MemorySwapMax=0)
+fi
 AB_METHODS=${AB_METHODS:-}      # D-052: methods measured only at AB_LEVELS on SIFT and GloVe
 AB_LEVELS=${AB_LEVELS:-}
 all_methods() { echo "$METHODS${AB_METHODS:+,$AB_METHODS}"; }
@@ -144,6 +154,8 @@ cat > "$OUT/meta.json" <<JSON
   "navigate_rate_arxiv": $(navigate_rate_of arxiv-1m),
   "max_queries": $MAX_QUERIES,
   "max_pass_seconds": $MAX_PASS_SECONDS,
+  "one_at_a_time": $ONE_AT_A_TIME,
+  "memory_max": "${MEMORY_MAX:-}",
   "sample_skip": $SAMPLE_SKIP,
   "per_query": $PER_QUERY,
   "m": $M,
@@ -177,14 +189,34 @@ measure() {  # measure DATASET WORKLOAD OUTFILE METHODS [LEVELS]
     fi
     echo "$(date -u +%H:%M:%S) $name $w $methods ${level:-all levels}" >&2
     # shellcheck disable=SC2046  # values_of expands to a flag and its value
-    taskset -c "$BUILD_CPUS" "$BENCH" search --data "$DATA/$name" --metric "$(metric_of "$name")" \
+    ${CAP[@]+"${CAP[@]}"} taskset -c "$BUILD_CPUS" "$BENCH" search --data "$DATA/$name" --metric "$(metric_of "$name")" \
         --workload "$w" $(values_of "$w") --k 10 --split "$SPLIT" --calib "$(calib_of "$name")" \
         ${level:+--levels "$level"} --methods "$methods" --ef "$EFS" \
         --threshold "$(threshold_of "$name")" --probe-limit "$(probe_limit_of "$name")" \
         --navigate-rate "$(navigate_rate_of "$name")" --expansion 2 \
         --m "$M" --ef-construction "$EF_CONSTRUCTION" --seed 0 --build-threads 8 \
         --repeats "$REPEATS" --search-cpu "$SEARCH_CPU" --max-pass-seconds "$MAX_PASS_SECONDS" \
-        --max-queries "$MAX_QUERIES" --sample-skip "$SAMPLE_SKIP" --stop-recall "$STOP_RECALL" "${pq[@]}" >> "$out"
+        --settle-seconds "$SETTLE_SECONDS" --max-queries "$MAX_QUERIES" --sample-skip "$SAMPLE_SKIP" --stop-recall "$STOP_RECALL" "${pq[@]}" >> "$out"
+}
+
+# With ONE_AT_A_TIME=1 (D-078), each level is measured by one process per method, in
+# turn and in alternating order, so that only one index is ever in memory.
+swap=0
+measure_level() {  # measure_level DATASET WORKLOAD OUTFILE METHODS LEVEL
+    if [[ "$ONE_AT_A_TIME" != 1 ]]; then
+        measure "$@"
+        return
+    fi
+    local list=(${4//,/ }) i
+    for ((i = 0; i < ${#list[@]}; ++i)); do
+        measure "$1" "$2" "$3" "${list[$((swap ? ${#list[@]} - 1 - i : i))]}" "$5"
+        sleep "$SETTLE_SECONDS"
+    done
+    swap=$((1 - swap))
+}
+levels_of() {  # the levels of a workload, largest first
+    python3 -c 'import json, sys; print(*sorted({json.loads(l)["level"] for l in open(sys.argv[1])}, reverse=True))' \
+        "$DATA/$1/filters/$2.jsonl"
 }
 
 # arXiv (D-071) runs only when DATASETS names it; the earlier sweeps did not have it.
@@ -195,7 +227,11 @@ for name in sift-128-euclidean glove-100-angular yfcc-1m arxiv-1m; do
     rm -f "$OUT/perquery/$name.jsonl"
     for w in $(workloads_of "$name"); do
         [[ " ${WORKLOADS:-$w} " == *" $w "* ]] || continue
-        if [[ "$name" == yfcc-1m || -z "$AB_METHODS" ]]; then
+        if [[ "$ONE_AT_A_TIME" == 1 ]]; then
+            for level in ${LEVELS:-$(levels_of "$name" "$w")}; do
+                measure_level "$name" "$w" "$out" "$METHODS" "$level"
+            done
+        elif [[ "$name" == yfcc-1m || -z "$AB_METHODS" ]]; then
             measure "$name" "$w" "$out" "$(all_methods)"
         else
             measure "$name" "$w" "$out" "$METHODS"
@@ -216,7 +252,7 @@ if [[ -n "$SAMPLER" ]]; then
         if [[ -n "$AB_METHODS" ]] && { [[ "$name" == yfcc-1m ]] || in_ab_levels "$level"; }; then
             methods=$(all_methods)
         fi
-        measure "$name" "$w" "$OUT/remeasure/$name.jsonl" "$methods" "$level"
+        measure_level "$name" "$w" "$OUT/remeasure/$name.jsonl" "$methods" "$level"
     done < <(PYTHONPATH="$REPO/python" python3 -m lodestone.filter_eval flagged "$OUT")
     sleep 6
     touch "$STOP"
