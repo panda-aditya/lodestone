@@ -149,3 +149,22 @@ def test_a_cell_that_windows_paged_out_is_flagged(tmp_path: Path) -> None:
     assert fe.flagged(tmp_path) == []
     load.write_text("utc,other_cpus\n2026-12-16T10:00:30Z,0.100\n")  # before D-078
     assert fe.flagged(tmp_path) == []
+
+
+def test_paging_is_judged_for_each_method_and_a_slow_median_is_flagged(tmp_path: Path) -> None:
+    key = ("arxiv-1m", "label-rand", 0.1)
+    ours = row("planner", 0.1, 64, 0.97, 900.0, dataset="arxiv-1m")
+    theirs = row("hnswlib", 0.1, 64, 0.97, 500.0, dataset="arxiv-1m")
+    theirs |= {"utc_start": "2026-12-16T11:00:00Z", "utc_end": "2026-12-16T11:01:00Z"}
+    points = tmp_path / "arxiv-1m.jsonl"
+    points.write_text(json.dumps(ours) + "\n" + json.dumps(theirs) + "\n")
+    load = tmp_path / "load.csv"
+    header = "utc,other_cpus,pages_in_per_s\n"
+    # 3,000 pages a second during one method is over the limit, though the mean is not.
+    load.write_text(header + "2026-12-16T10:00:30Z,0.1,0\n2026-12-16T11:00:30Z,0.1,3000\n")
+    assert fe.flagged(tmp_path) == [key]
+    load.write_text(header + "2026-12-16T10:00:30Z,0.1,0\n2026-12-16T11:00:30Z,0.1,0\n")
+    assert fe.flagged(tmp_path) == []
+    theirs |= {"qps_max": 700.0}  # median 500
+    points.write_text(json.dumps(ours) + "\n" + json.dumps(theirs) + "\n")
+    assert fe.flagged(tmp_path) == [key]

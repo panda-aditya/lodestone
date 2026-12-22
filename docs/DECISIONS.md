@@ -537,3 +537,9 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
   - **An untimed read of the whole index** comes before the warm-up, so a cold start can't trip the 30 s cap.
   - **Paging is logged** beside outside load, and a setting with a mean above 2,000 pages a second read back is measured again. In a trial on calibration queries, settings that ran at normal speed averaged up to about 1,200, and paged ones 5,000 to 50,000.
 - **Reason:** The two libraries can't share this laptop's memory at 1M x 768, and a comparison made while one of them is paged out says nothing about either. The earlier sweeps are not affected: SIFT, GloVe and YFCC indexes are under 1 GB each, and the arXiv compression sweep held one index at a time, with speeds that change smoothly from one setting to the next.
+
+### D-079: When an arXiv filter cell is measured again
+- **Date:** 2026-12-22
+- **Question:** In the sweep of D-078, two of hnswlib's three passes at ef 10 on `date-own` 5% were slow, so its median was 403 QPS against 637 for its fastest pass, and slower than ef 16. The paging check did not flag the cell. Is the rule right?
+- **Answer:** No. It averaged the page-in rate over both libraries, although each now runs in its own process. In runs that log paging, a cell is measured again, for both libraries, when either library's own mean is above 2,000 pages a second, or when any point's median is below 80% of its fastest pass. This was decided after seeing the results. It adds two cells, `date-own` at 20% and 5%, to the one already measured again (`cat-rand` 1%). As in D-043, the second measurement is the one used, whichever library it favours, and both are in the registry.
+- **Reason:** The disturbed point understates the baseline, and a comparison should not gain from that. A median of three only protects against one slow pass.

@@ -42,6 +42,7 @@ from lodestone.registry import Registry
 
 TARGETS = (0.90, 0.95, 0.99)
 BAR = 0.95  # criteria 1 and 2 are judged at recall 0.95
+SLOW_MEDIAN = 0.8  # D-079: a median under this share of the fastest pass is measured again
 CRITERIA_DATASETS = ("sift-128-euclidean", "glove-100-angular")
 HEADLINE = (
     ("sift-128-euclidean", "label-rand", 0.01),
@@ -89,11 +90,23 @@ def windows(rows: list[dict[str, Any]]) -> dict[Cell, tuple[Any, Any]]:
     return out
 
 
-def spans(rows: list[dict[str, Any]], key: Cell) -> list[tuple[Any, Any]]:
-    """When each point of a cell was measured. Between two methods an index may be loading."""
-    return sorted(
-        {(parse_utc(r["utc_start"]), parse_utc(r["utc_end"])) for r in rows if cell(r) == key}
-    )
+def paging_of(paging: list[Any], rows: list[dict[str, Any]], key: Cell) -> dict[str, Any] | None:
+    """Paging while a cell's points were measured, for the method that had the most of it.
+
+    Each method runs in its own process (D-078), so one can be paged while the other is
+    not, and between the two an index is loading, which is not part of any point."""
+    spans = defaultdict(set)
+    for r in rows:
+        if cell(r) == key:
+            spans[r["method"]].add((parse_utc(r["utc_start"]), parse_utc(r["utc_end"])))
+    found = [p for s in spans.values() if (p := paging_during(paging, sorted(s)))]
+    return max(found, key=lambda p: float(p["mean"]), default=None)
+
+
+def slow_median(rows: list[dict[str, Any]], key: Cell) -> bool:
+    """Whether some point's median pass is under SLOW_MEDIAN of its fastest: most of its
+    passes were disturbed, so the median does not protect it (D-079)."""
+    return any(cell(r) == key and r["qps_median"] < SLOW_MEDIAN * r["qps_max"] for r in rows)
 
 
 def flagged(raw: Path) -> list[Cell]:
@@ -103,8 +116,10 @@ def flagged(raw: Path) -> list[Cell]:
     rows = load_points(raw)
     for key, (start, end) in sorted(windows(rows).items()):
         load = load_during(samples, start, end)
-        paged = paging_during(paging, spans(rows, key))
-        if (load and load["flagged"]) or (paged and paged["flagged"]):
+        # Paging and slow medians are checked in the runs that log paging, from D-078 on.
+        paged = paging_of(paging, rows, key)
+        slow = bool(paging) and slow_median(rows, key)
+        if (load and load["flagged"]) or (paged and paged["flagged"]) or slow:
             out.append(key)
     return out
 
@@ -298,7 +313,8 @@ def report(
             "methods": {},
         }
         if paging:  # logged since D-078
-            entry["paging"] = paging_during(paging, spans(rows, cl))
+            entry["paging"] = paging_of(paging, rows, cl)
+            entry["slow_median"] = slow_median(rows, cl)
         for (key, method), cv in c.items():
             if key == cl:
                 entry["methods"][method] = {
@@ -369,7 +385,7 @@ def report(
         "still_flagged": [
             [e["dataset"], e["workload"], e["level"]]
             for e in table
-            if any(e.get(k) and e[k]["flagged"] for k in ("load", "paging"))
+            if any(e.get(k) and e[k]["flagged"] for k in ("load", "paging")) or e.get("slow_median")
         ],
         "cells": table,
     }
