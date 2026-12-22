@@ -391,6 +391,9 @@ def record(out: Path) -> None:
     print(f"recorded {len(points(out))} points")
 
 
+LEVELS = (0.8, 0.9, 0.95, 0.99)
+
+
 def pareto(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Points no other point beats on both recall and QPS."""
     rows = sorted(rows, key=lambda r: (-r["recall@10"], -r["qps"]))
@@ -403,39 +406,71 @@ def pareto(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(front, key=lambda r: r["recall@10"])
 
 
-def report(out: Path, levels: tuple[float, ...] = (0.8, 0.9, 0.95, 0.99)) -> str:
-    """At each recall level: the fastest setting of each family and its bytes per vector."""
+def families(out: Path) -> dict[tuple[str, str], list[dict[str, Any]]]:
+    """Points by dataset and by method and code size."""
     by: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for (name, _), p in points(out).items():
         family = p["method"] + (f" m={p['m']}" if "m" in p else "")
         if p["method"] == "hnsw-pq":
             family += " re-rank" if p.get("rerank") else " codes only"
         by.setdefault((name, family), []).append(p)
+    return dict(sorted(by.items()))
+
+
+def summary(out: Path) -> dict[str, Any]:
+    """Every family's Pareto front and bytes per vector, and its QPS at each recall level."""
+    rows = []
+    for (name, family), points_ in families(out).items():
+        n = vectors_in(name)
+        front = pareto(points_)
+        first = points_[0]
+        rows.append(
+            {
+                "dataset": name,
+                "family": family,
+                "method": first["method"],
+                "m": first.get("m"),
+                "rerank": bool(first["rerank_bytes"]),
+                "search_bytes_per_vector": round(first["search_bytes"] / n, 1),
+                "rerank_bytes_per_vector": round(first["rerank_bytes"] / n, 1),
+                "best_recall": max(p["recall@10"] for p in points_),
+                "front": [[p["recall@10"], p["qps"], p.get("nprobe", p.get("ef"))] for p in front],
+                "qps_at": {
+                    f"{level:.2f}": max(
+                        (p["qps"] for p in points_ if p["recall@10"] >= level), default=None
+                    )
+                    for level in LEVELS
+                },
+            }
+        )
+    return {"levels": list(LEVELS), "families": rows}
+
+
+def report(out: Path) -> str:
+    """Writes summary.json and returns it as a table: at each recall level, the fastest setting."""
+    result = summary(out)
+    text = json.dumps(result, indent=1) + "\n"
+    (out / "summary.json").write_text(text, encoding="utf-8", newline="\n")
     lines = [
         "| Dataset | Method | Recall@10 ≥ | QPS | Setting "
         "| Search bytes/vector | Re-rank bytes/vector |",
         "|---|---|---:|---:|---|---:|---:|",
     ]
-    sizes = {
-        name: next(p for (n, _), p in points(out).items() if n == name)
-        for name in {n for n, _ in points(out)}
-    }
-    for (name, family), rows in sorted(by.items()):
-        n_vectors = vectors_in(name, sizes[name])
-        for level in levels:
-            ok = [r for r in pareto(rows) if r["recall@10"] >= level]
+    for f in result["families"]:
+        for level in LEVELS:
+            ok = [point for point in f["front"] if point[0] >= level]
             if not ok:
                 continue
-            r = max(ok, key=lambda x: x["qps"])
-            setting = f"nprobe {r['nprobe']}" if "nprobe" in r else f"ef {r['ef']}"
+            _, qps, setting = max(ok, key=lambda x: x[1])
+            knob = "nprobe" if f["method"].startswith("ivf") else "ef"
             lines.append(
-                f"| {name} | {family} | {level:.2f} | {r['qps']:,.0f} | {setting} | "
-                f"{r['search_bytes'] / n_vectors:.0f} | {r['rerank_bytes'] / n_vectors:.0f} |"
+                f"| {f['dataset']} | {f['family']} | {level:.2f} | {qps:,.0f} | {knob} {setting} | "
+                f"{f['search_bytes_per_vector']:.0f} | {f['rerank_bytes_per_vector']:.0f} |"
             )
     return "\n".join(lines)
 
 
-def vectors_in(name: str, _example: dict[str, Any]) -> int:
+def vectors_in(name: str) -> int:
     from lodestone.binfile import read_header
 
     rows, _ = read_header(data_dir() / name / "base.fbin")
