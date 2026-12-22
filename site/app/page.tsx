@@ -48,8 +48,8 @@ function FilterPanel({ dataset, cells }: { dataset: string; cells: FilterCell[] 
           A million abstracts, filtered by the papers&apos; own categories and dates, with planner settings that were not fitted
           to them. Lodestone reaches recall 0.95 at all {cells.filter((c) => c.planner !== null).length} settings and is faster at{" "}
           {both.filter((c) => c.planner! > c.hnswlib!).length} of the {both.length} where hnswlib does too. hnswlib was stopped at
-          the other {cells.length - both.length} by the 30-second limit on a pass, so its gaps here are a matter of time, not of
-          recall. Settings with fewer than {ENOUGH} queries are in the table only.
+          the other {cells.length - both.length} by the 30-second limit on a pass, so a gap here doesn&apos;t show that it would
+          never get there. Settings with fewer than {ENOUGH} queries are in the table only.
         </p>
       )}
       <div className="grid gap-x-10 gap-y-12 md:grid-cols-2">
