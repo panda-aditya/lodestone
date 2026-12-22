@@ -182,6 +182,9 @@ def record(raw: Path, study: str, code_version: str | None, registry: Registry) 
     for rows, name in batches(raw, study):
         for row in rows:
             config, metrics = trial(row, name)
+            before = registry.latest_for(config)
+            if before is not None and before.metrics == metrics:
+                continue  # recorded before cells were added to RUN/remeasure/
             registry.record_run(f"{name}/{row['method']}", config, metrics, code_version=version)
             n += 1
     return n

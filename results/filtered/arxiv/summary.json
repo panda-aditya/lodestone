@@ -1,0 +1,2984 @@
+{
+  "bar": 0.95,
+  "load_limit": 1.0,
+  "criterion_1_coverage": {
+    "passes": null,
+    "failures": []
+  },
+  "criterion_2_against_hnswlib": {
+    "passes": null,
+    "failures": []
+  },
+  "headline": [],
+  "still_flagged": [
+    [
+      "arxiv-1m",
+      "date-own",
+      0.2
+    ]
+  ],
+  "cells": [
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-own",
+      "level": 1e-05,
+      "remeasured": false,
+      "load": {
+        "mean": 0.11299999999999999,
+        "max": 0.182,
+        "samples": 5,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 1.0,
+          "qps": {
+            "0.90": 10.3,
+            "0.95": 10.3,
+            "0.99": 10.3
+          },
+          "max_ef": 10,
+          "allow_us": 66.45,
+          "passing_mean": 68.3,
+          "front": [
+            [
+              1.0,
+              10.3
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 1.0,
+          "qps": {
+            "0.90": 65323.9,
+            "0.95": 65323.9,
+            "0.99": 65323.9
+          },
+          "max_ef": 10,
+          "allow_us": 72.59,
+          "passing_mean": 68.3,
+          "front": [
+            [
+              1.0,
+              65323.9
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 56.0,
+        "max": 56.0,
+        "samples": 1,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-own",
+      "level": 0.0001,
+      "remeasured": false,
+      "load": {
+        "mean": 0.123,
+        "max": 0.179,
+        "samples": 5,
+        "flagged": false
+      },
+      "methods": {
+        "planner": {
+          "best_recall": 1.0,
+          "qps": {
+            "0.90": 35737.3,
+            "0.95": 35737.3,
+            "0.99": 35737.3
+          },
+          "max_ef": 10,
+          "allow_us": 156.88,
+          "passing_mean": 199.0,
+          "front": [
+            [
+              1.0,
+              35737.3
+            ]
+          ]
+        },
+        "hnswlib": {
+          "best_recall": 1.0,
+          "qps": {
+            "0.90": 1254.2,
+            "0.95": 1254.2,
+            "0.99": 1254.2
+          },
+          "max_ef": 10,
+          "allow_us": 50.36,
+          "passing_mean": 199.0,
+          "front": [
+            [
+              1.0,
+              1254.2
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 16.0,
+        "max": 16.0,
+        "samples": 1,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-own",
+      "level": 0.0002,
+      "remeasured": false,
+      "load": {
+        "mean": 0.1082,
+        "max": 0.118,
+        "samples": 5,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 1.0,
+          "qps": {
+            "0.90": 63.5,
+            "0.95": 63.5,
+            "0.99": 62.08662159109942
+          },
+          "max_ef": 16,
+          "allow_us": 46.78,
+          "passing_mean": 385.3,
+          "front": [
+            [
+              0.988889,
+              63.5
+            ],
+            [
+              1.0,
+              50.7
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 1.0,
+          "qps": {
+            "0.90": 16356.1,
+            "0.95": 16356.1,
+            "0.99": 16356.1
+          },
+          "max_ef": 10,
+          "allow_us": 61.7,
+          "passing_mean": 385.3,
+          "front": [
+            [
+              1.0,
+              16356.1
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 749.0,
+        "max": 749.0,
+        "samples": 1,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-own",
+      "level": 0.0005,
+      "remeasured": false,
+      "load": {
+        "mean": 0.09699999999999999,
+        "max": 0.145,
+        "samples": 6,
+        "flagged": false
+      },
+      "methods": {
+        "planner": {
+          "best_recall": 1.0,
+          "qps": {
+            "0.90": 2621.6,
+            "0.95": 2621.6,
+            "0.99": 2621.6
+          },
+          "max_ef": 10,
+          "allow_us": 43.65,
+          "passing_mean": 782.0,
+          "front": [
+            [
+              1.0,
+              2621.6
+            ]
+          ]
+        },
+        "hnswlib": {
+          "best_recall": 0.996,
+          "qps": {
+            "0.90": 117.9,
+            "0.95": 114.9589035759596,
+            "0.99": 53.67262011309615
+          },
+          "max_ef": 32,
+          "allow_us": 50.98,
+          "passing_mean": 782.0,
+          "front": [
+            [
+              0.948,
+              117.9
+            ],
+            [
+              0.98,
+              78.7
+            ],
+            [
+              0.988,
+              57.7
+            ],
+            [
+              0.996,
+              43.2
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 46.0,
+        "max": 67.0,
+        "samples": 2,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-own",
+      "level": 0.001,
+      "remeasured": false,
+      "load": {
+        "mean": 0.13371428571428573,
+        "max": 0.19,
+        "samples": 7,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 0.997436,
+          "qps": {
+            "0.90": 240.0,
+            "0.95": 180.40024260321235,
+            "0.99": 85.21469860977521
+          },
+          "max_ef": 48,
+          "allow_us": 46.82,
+          "passing_mean": 1561.9,
+          "front": [
+            [
+              0.915385,
+              240.0
+            ],
+            [
+              0.962821,
+              162.3
+            ],
+            [
+              0.983333,
+              118.1
+            ],
+            [
+              0.988462,
+              91.1
+            ],
+            [
+              0.997436,
+              61.7
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 1.0,
+          "qps": {
+            "0.90": 1408.6,
+            "0.95": 1408.6,
+            "0.99": 1408.6
+          },
+          "max_ef": 10,
+          "allow_us": 43.83,
+          "passing_mean": 1561.9,
+          "front": [
+            [
+              1.0,
+              1408.6
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 46.666666666666664,
+        "max": 52.0,
+        "samples": 3,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-own",
+      "level": 0.002,
+      "remeasured": false,
+      "load": {
+        "mean": 0.10666666666666667,
+        "max": 0.198,
+        "samples": 12,
+        "flagged": false
+      },
+      "methods": {
+        "planner": {
+          "best_recall": 0.990517,
+          "qps": {
+            "0.90": 971.1,
+            "0.95": 969.4708191342718,
+            "0.99": 885.9137844063038
+          },
+          "max_ef": 32,
+          "allow_us": 43.5,
+          "passing_mean": 3596.7,
+          "front": [
+            [
+              0.949425,
+              971.1
+            ],
+            [
+              0.970402,
+              913.4
+            ],
+            [
+              0.990517,
+              885.2
+            ]
+          ]
+        },
+        "hnswlib": {
+          "best_recall": 0.994828,
+          "qps": {
+            "0.90": 511.9,
+            "0.95": 375.1980137256474,
+            "0.99": 178.81483118258205
+          },
+          "max_ef": 48,
+          "allow_us": 40.01,
+          "passing_mean": 3596.7,
+          "front": [
+            [
+              0.917529,
+              511.9
+            ],
+            [
+              0.959195,
+              343.6
+            ],
+            [
+              0.980172,
+              257.9
+            ],
+            [
+              0.987069,
+              201.9
+            ],
+            [
+              0.994828,
+              146.4
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 331.0,
+        "max": 400.0,
+        "samples": 2,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-own",
+      "level": 0.005,
+      "remeasured": false,
+      "load": {
+        "mean": 0.12026666666666667,
+        "max": 0.176,
+        "samples": 15,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 0.9936,
+          "qps": {
+            "0.90": 837.3942167426783,
+            "0.95": 539.8417970151079,
+            "0.99": 225.35272991322634
+          },
+          "max_ef": 64,
+          "allow_us": 52.42,
+          "passing_mean": 8161.7,
+          "front": [
+            [
+              0.8916,
+              897.4
+            ],
+            [
+              0.9366,
+              619.4
+            ],
+            [
+              0.9644,
+              465.7
+            ],
+            [
+              0.9778,
+              362.5
+            ],
+            [
+              0.9878,
+              242.7
+            ],
+            [
+              0.9936,
+              199.6
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 0.9934,
+          "qps": {
+            "0.90": 903.5,
+            "0.95": 841.1227059419929,
+            "0.99": 618.3042479031252
+          },
+          "max_ef": 96,
+          "allow_us": 44.12,
+          "passing_mean": 8161.7,
+          "front": [
+            [
+              0.9008,
+              903.5
+            ],
+            [
+              0.9394,
+              846.4
+            ],
+            [
+              0.9636,
+              834.4
+            ],
+            [
+              0.9748,
+              779.8
+            ],
+            [
+              0.9842,
+              691.5
+            ],
+            [
+              0.9898,
+              623.9
+            ],
+            [
+              0.9934,
+              530.5
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 473.0,
+        "max": 2591.0,
+        "samples": 7,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-own",
+      "level": 0.01,
+      "remeasured": false,
+      "load": {
+        "mean": 0.14723076923076925,
+        "max": 0.225,
+        "samples": 13,
+        "flagged": false
+      },
+      "methods": {
+        "planner": {
+          "best_recall": 0.992,
+          "qps": {
+            "0.90": 874.2136088692199,
+            "0.95": 817.1837429150331,
+            "0.99": 609.9322755825895
+          },
+          "max_ef": 64,
+          "allow_us": 51.51,
+          "passing_mean": 15783.2,
+          "front": [
+            [
+              0.8818,
+              896.2
+            ],
+            [
+              0.936,
+              832.3
+            ],
+            [
+              0.9592,
+              807.4
+            ],
+            [
+              0.9746,
+              725.4
+            ],
+            [
+              0.9884,
+              639.4
+            ],
+            [
+              0.992,
+              575.0
+            ]
+          ]
+        },
+        "hnswlib": {
+          "best_recall": 0.9924,
+          "qps": {
+            "0.90": 830.8636411902851,
+            "0.95": 594.3966638483014,
+            "0.99": 305.3769981045272
+          },
+          "max_ef": 64,
+          "allow_us": 49.19,
+          "passing_mean": 15783.2,
+          "front": [
+            [
+              0.8784,
+              964.1
+            ],
+            [
+              0.93,
+              675.8
+            ],
+            [
+              0.9594,
+              559.6
+            ],
+            [
+              0.9732,
+              458.2
+            ],
+            [
+              0.9868,
+              342.5
+            ],
+            [
+              0.9924,
+              280.2
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 318.2,
+        "max": 871.0,
+        "samples": 5,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-own",
+      "level": 0.02,
+      "remeasured": false,
+      "load": {
+        "mean": 0.18216666666666667,
+        "max": 0.621,
+        "samples": 12,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 0.99,
+          "qps": {
+            "0.90": 1068.9182411741572,
+            "0.95": 797.6614040639175,
+            "0.99": 409.3
+          },
+          "max_ef": 64,
+          "allow_us": 56.69,
+          "passing_mean": 29347.9,
+          "front": [
+            [
+              0.8584,
+              1257.2
+            ],
+            [
+              0.9286,
+              956.1
+            ],
+            [
+              0.955,
+              764.6
+            ],
+            [
+              0.9678,
+              655.5
+            ],
+            [
+              0.9828,
+              498.2
+            ],
+            [
+              0.99,
+              409.3
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 0.9922,
+          "qps": {
+            "0.90": 1174.6517606210023,
+            "0.95": 996.5996485007914,
+            "0.99": 563.9285694519541
+          },
+          "max_ef": 96,
+          "allow_us": 60.38,
+          "passing_mean": 29347.9,
+          "front": [
+            [
+              0.8466,
+              1275.1
+            ],
+            [
+              0.9116,
+              1153.9
+            ],
+            [
+              0.9454,
+              1025.1
+            ],
+            [
+              0.9594,
+              940.8
+            ],
+            [
+              0.9756,
+              721.1
+            ],
+            [
+              0.985,
+              675.7
+            ],
+            [
+              0.9922,
+              520.8
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 891.0,
+        "max": 3669.0,
+        "samples": 5,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-own",
+      "level": 0.05,
+      "remeasured": false,
+      "load": {
+        "mean": 0.16136363636363635,
+        "max": 0.259,
+        "samples": 11,
+        "flagged": false
+      },
+      "methods": {
+        "planner": {
+          "best_recall": 0.9934,
+          "qps": {
+            "0.90": 1323.504641048179,
+            "0.95": 1085.1489485924556,
+            "0.99": 610.4892044344945
+          },
+          "max_ef": 128,
+          "allow_us": 84.61,
+          "passing_mean": 67481.2,
+          "front": [
+            [
+              0.827,
+              1617.0
+            ],
+            [
+              0.8834,
+              1420.3
+            ],
+            [
+              0.9316,
+              1157.1
+            ],
+            [
+              0.9524,
+              1076.1
+            ],
+            [
+              0.9708,
+              904.3
+            ],
+            [
+              0.9818,
+              800.1
+            ],
+            [
+              0.9894,
+              623.1
+            ],
+            [
+              0.9934,
+              543.7
+            ]
+          ]
+        },
+        "hnswlib": {
+          "best_recall": 0.992,
+          "qps": {
+            "0.90": 1577.7318535483028,
+            "0.95": 1064.1228782674991,
+            "0.99": 480.2881724318163
+          },
+          "max_ef": 96,
+          "allow_us": 83.68,
+          "passing_mean": 67481.2,
+          "front": [
+            [
+              0.8272,
+              2068.8
+            ],
+            [
+              0.8886,
+              1712.4
+            ],
+            [
+              0.9362,
+              1216.4
+            ],
+            [
+              0.9572,
+              992.4
+            ],
+            [
+              0.9756,
+              746.5
+            ],
+            [
+              0.9848,
+              605.3
+            ],
+            [
+              0.992,
+              439.4
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 645.8,
+        "max": 2693.0,
+        "samples": 5,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-rand",
+      "level": 1e-05,
+      "remeasured": false,
+      "load": {
+        "mean": 0.11308333333333333,
+        "max": 0.263,
+        "samples": 36,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 0.996761,
+          "qps": {
+            "0.90": 1.5,
+            "0.95": 1.5,
+            "0.99": 1.5
+          },
+          "max_ef": 10,
+          "allow_us": 39.93,
+          "passing_mean": 56.3,
+          "front": [
+            [
+              0.996761,
+              1.5
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 1.0,
+          "qps": {
+            "0.90": 74999.8,
+            "0.95": 74999.8,
+            "0.99": 74999.8
+          },
+          "max_ef": 10,
+          "allow_us": 39.81,
+          "passing_mean": 56.3,
+          "front": [
+            [
+              1.0,
+              74999.8
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 253.3125,
+        "max": 4037.0,
+        "samples": 32,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-rand",
+      "level": 0.0001,
+      "remeasured": false,
+      "load": {
+        "mean": 0.14904166666666666,
+        "max": 0.608,
+        "samples": 24,
+        "flagged": false
+      },
+      "methods": {
+        "planner": {
+          "best_recall": 1.0,
+          "qps": {
+            "0.90": 47540.4,
+            "0.95": 47540.4,
+            "0.99": 47540.4
+          },
+          "max_ef": 10,
+          "allow_us": 39.31,
+          "passing_mean": 174.8,
+          "front": [
+            [
+              1.0,
+              47540.4
+            ]
+          ]
+        },
+        "hnswlib": {
+          "best_recall": 0.995349,
+          "qps": {
+            "0.90": 3.5,
+            "0.95": 3.5,
+            "0.99": 3.5
+          },
+          "max_ef": 10,
+          "allow_us": 43.82,
+          "passing_mean": 174.8,
+          "front": [
+            [
+              0.995349,
+              3.5
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 517.7142857142857,
+        "max": 4332.0,
+        "samples": 21,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-rand",
+      "level": 0.0002,
+      "remeasured": false,
+      "load": {
+        "mean": 0.14733333333333334,
+        "max": 0.607,
+        "samples": 18,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 0.977439,
+          "qps": {
+            "0.90": 2.5,
+            "0.95": 2.5,
+            "0.99": null
+          },
+          "max_ef": 10,
+          "allow_us": 37.85,
+          "passing_mean": 390.1,
+          "front": [
+            [
+              0.977439,
+              2.5
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 1.0,
+          "qps": {
+            "0.90": 11416.6,
+            "0.95": 11416.6,
+            "0.99": 11416.6
+          },
+          "max_ef": 10,
+          "allow_us": 39.11,
+          "passing_mean": 390.1,
+          "front": [
+            [
+              1.0,
+              11416.6
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 612.2142857142857,
+        "max": 5760.0,
+        "samples": 14,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-rand",
+      "level": 0.0005,
+      "remeasured": false,
+      "load": {
+        "mean": 0.10642307692307693,
+        "max": 0.167,
+        "samples": 26,
+        "flagged": false
+      },
+      "methods": {
+        "planner": {
+          "best_recall": 1.0,
+          "qps": {
+            "0.90": 2996.0,
+            "0.95": 2996.0,
+            "0.99": 2996.0
+          },
+          "max_ef": 10,
+          "allow_us": 41.69,
+          "passing_mean": 729.0,
+          "front": [
+            [
+              1.0,
+              2996.0
+            ]
+          ]
+        },
+        "hnswlib": {
+          "best_recall": 0.975,
+          "qps": {
+            "0.90": 4.5,
+            "0.95": 4.5,
+            "0.99": null
+          },
+          "max_ef": 10,
+          "allow_us": 41.66,
+          "passing_mean": 729.0,
+          "front": [
+            [
+              0.975,
+              4.5
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 29.954545454545453,
+        "max": 158.0,
+        "samples": 22,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-rand",
+      "level": 0.001,
+      "remeasured": false,
+      "load": {
+        "mean": 0.11709090909090909,
+        "max": 0.173,
+        "samples": 22,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 0.965859,
+          "qps": {
+            "0.90": 5.2,
+            "0.95": 5.2,
+            "0.99": null
+          },
+          "max_ef": 10,
+          "allow_us": 39.77,
+          "passing_mean": 1500.7,
+          "front": [
+            [
+              0.965859,
+              5.2
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 1.0,
+          "qps": {
+            "0.90": 1434.0,
+            "0.95": 1434.0,
+            "0.99": 1434.0
+          },
+          "max_ef": 10,
+          "allow_us": 41.71,
+          "passing_mean": 1500.7,
+          "front": [
+            [
+              1.0,
+              1434.0
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 49.166666666666664,
+        "max": 187.0,
+        "samples": 18,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-rand",
+      "level": 0.002,
+      "remeasured": false,
+      "load": {
+        "mean": 0.11495,
+        "max": 0.191,
+        "samples": 20,
+        "flagged": false
+      },
+      "methods": {
+        "planner": {
+          "best_recall": 0.9958,
+          "qps": {
+            "0.90": 591.8,
+            "0.95": 591.8,
+            "0.99": 591.8
+          },
+          "max_ef": 10,
+          "allow_us": 45.03,
+          "passing_mean": 3341.3,
+          "front": [
+            [
+              0.9958,
+              591.8
+            ]
+          ]
+        },
+        "hnswlib": {
+          "best_recall": 0.9644,
+          "qps": {
+            "0.90": 7.0,
+            "0.95": 7.0,
+            "0.99": null
+          },
+          "max_ef": 10,
+          "allow_us": 42.99,
+          "passing_mean": 3341.3,
+          "front": [
+            [
+              0.9644,
+              7.0
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 389.5,
+        "max": 730.0,
+        "samples": 2,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-rand",
+      "level": 0.005,
+      "remeasured": false,
+      "load": {
+        "mean": 0.13677777777777778,
+        "max": 0.213,
+        "samples": 18,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 0.9456,
+          "qps": {
+            "0.90": 9.5,
+            "0.95": null,
+            "0.99": null
+          },
+          "max_ef": 10,
+          "allow_us": 44.12,
+          "passing_mean": 7785.5,
+          "front": [
+            [
+              0.9456,
+              9.5
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 0.9926,
+          "qps": {
+            "0.90": 301.7,
+            "0.95": 301.7,
+            "0.99": 301.7
+          },
+          "max_ef": 16,
+          "allow_us": 45.52,
+          "passing_mean": 7785.5,
+          "front": [
+            [
+              0.9926,
+              301.7
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 171.36363636363637,
+        "max": 1025.0,
+        "samples": 11,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-rand",
+      "level": 0.01,
+      "remeasured": true,
+      "load": {
+        "mean": 0.10679166666666667,
+        "max": 0.185,
+        "samples": 24,
+        "flagged": false
+      },
+      "methods": {
+        "planner": {
+          "best_recall": 0.9916,
+          "qps": {
+            "0.90": 175.6,
+            "0.95": 175.6,
+            "0.99": 175.078383779634
+          },
+          "max_ef": 48,
+          "allow_us": 49.66,
+          "passing_mean": 15511.0,
+          "front": [
+            [
+              0.9878,
+              175.6
+            ],
+            [
+              0.9916,
+              174.7
+            ]
+          ]
+        },
+        "hnswlib": {
+          "best_recall": 0.937,
+          "qps": {
+            "0.90": 12.8,
+            "0.95": null,
+            "0.99": null
+          },
+          "max_ef": 10,
+          "allow_us": 46.27,
+          "passing_mean": 15511.0,
+          "front": [
+            [
+              0.937,
+              12.8
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 400.6666666666667,
+        "max": 4651.0,
+        "samples": 12,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-rand",
+      "level": 0.02,
+      "remeasured": false,
+      "load": {
+        "mean": 0.12505263157894736,
+        "max": 0.305,
+        "samples": 38,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 0.9178,
+          "qps": {
+            "0.90": 16.4,
+            "0.95": null,
+            "0.99": null
+          },
+          "max_ef": 10,
+          "allow_us": 56.11,
+          "passing_mean": 27965.6,
+          "front": [
+            [
+              0.9178,
+              16.4
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 0.9914,
+          "qps": {
+            "0.90": 130.3,
+            "0.95": 130.3,
+            "0.99": 128.69005400573892
+          },
+          "max_ef": 192,
+          "allow_us": 59.27,
+          "passing_mean": 27965.6,
+          "front": [
+            [
+              0.9886,
+              130.3
+            ],
+            [
+              0.9914,
+              127.1
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 228.57142857142858,
+        "max": 3745.0,
+        "samples": 28,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "cat-rand",
+      "level": 0.05,
+      "remeasured": false,
+      "load": {
+        "mean": 0.13574666666666665,
+        "max": 1.447,
+        "samples": 75,
+        "flagged": false
+      },
+      "methods": {
+        "planner": {
+          "best_recall": 0.992,
+          "qps": {
+            "0.90": 158.4,
+            "0.95": 153.1605699992939,
+            "0.99": 93.99994749828625
+          },
+          "max_ef": 768,
+          "allow_us": 85.17,
+          "passing_mean": 66910.3,
+          "front": [
+            [
+              0.944667,
+              158.4
+            ],
+            [
+              0.962667,
+              141.4
+            ],
+            [
+              0.971333,
+              134.1
+            ],
+            [
+              0.978667,
+              125.3
+            ],
+            [
+              0.981333,
+              119.0
+            ],
+            [
+              0.986667,
+              106.4
+            ],
+            [
+              0.989333,
+              97.4
+            ],
+            [
+              0.992,
+              84.5
+            ]
+          ]
+        },
+        "hnswlib": {
+          "best_recall": 0.992667,
+          "qps": {
+            "0.90": 31.9,
+            "0.95": 21.156553790052445,
+            "0.99": 11.40546021912327
+          },
+          "max_ef": 128,
+          "allow_us": 84.93,
+          "passing_mean": 66910.3,
+          "front": [
+            [
+              0.916667,
+              31.9
+            ],
+            [
+              0.936,
+              25.5
+            ],
+            [
+              0.948,
+              21.5
+            ],
+            [
+              0.964667,
+              18.8
+            ],
+            [
+              0.977333,
+              15.8
+            ],
+            [
+              0.984,
+              14.0
+            ],
+            [
+              0.989333,
+              11.7
+            ],
+            [
+              0.992667,
+              10.3
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 696.5762711864406,
+        "max": 29221.0,
+        "samples": 59,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "date-own",
+      "level": 0.001,
+      "remeasured": false,
+      "load": {
+        "mean": 0.113625,
+        "max": 0.253,
+        "samples": 16,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 0.9922,
+          "qps": {
+            "0.90": 33.8,
+            "0.95": 33.8,
+            "0.99": 33.8
+          },
+          "max_ef": 10,
+          "allow_us": 53.41,
+          "passing_mean": 1165.5,
+          "front": [
+            [
+              0.9922,
+              33.8
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 1.0,
+          "qps": {
+            "0.90": 1598.1,
+            "0.95": 1598.1,
+            "0.99": 1598.1
+          },
+          "max_ef": 10,
+          "allow_us": 44.05,
+          "passing_mean": 1165.5,
+          "front": [
+            [
+              1.0,
+              1598.1
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 268.4166666666667,
+        "max": 2043.0,
+        "samples": 12,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "date-own",
+      "level": 0.002,
+      "remeasured": false,
+      "load": {
+        "mean": 0.1128181818181818,
+        "max": 0.182,
+        "samples": 22,
+        "flagged": false
+      },
+      "methods": {
+        "planner": {
+          "best_recall": 1.0,
+          "qps": {
+            "0.90": 876.1,
+            "0.95": 876.1,
+            "0.99": 876.1
+          },
+          "max_ef": 10,
+          "allow_us": 44.55,
+          "passing_mean": 2163.5,
+          "front": [
+            [
+              1.0,
+              876.1
+            ]
+          ]
+        },
+        "hnswlib": {
+          "best_recall": 0.996,
+          "qps": {
+            "0.90": 55.7,
+            "0.95": 55.7,
+            "0.99": 51.08802314778404
+          },
+          "max_ef": 16,
+          "allow_us": 44.49,
+          "passing_mean": 2163.5,
+          "front": [
+            [
+              0.9882,
+              55.7
+            ],
+            [
+              0.996,
+              38.3
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 73.66666666666667,
+        "max": 608.0,
+        "samples": 18,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "date-own",
+      "level": 0.005,
+      "remeasured": false,
+      "load": {
+        "mean": 0.093,
+        "max": 0.155,
+        "samples": 15,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 0.9922,
+          "qps": {
+            "0.90": 118.4,
+            "0.95": 118.4,
+            "0.99": 87.86274048656537
+          },
+          "max_ef": 16,
+          "allow_us": 50.35,
+          "passing_mean": 5167.6,
+          "front": [
+            [
+              0.983,
+              118.4
+            ],
+            [
+              0.9922,
+              80.0
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 0.9986,
+          "qps": {
+            "0.90": 399.8,
+            "0.95": 399.8,
+            "0.99": 399.8
+          },
+          "max_ef": 10,
+          "allow_us": 53.32,
+          "passing_mean": 5167.6,
+          "front": [
+            [
+              0.9986,
+              399.8
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 28.0,
+        "max": 101.0,
+        "samples": 10,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "date-own",
+      "level": 0.01,
+      "remeasured": false,
+      "load": {
+        "mean": 0.11069565217391304,
+        "max": 0.182,
+        "samples": 23,
+        "flagged": false
+      },
+      "methods": {
+        "planner": {
+          "best_recall": 0.9918,
+          "qps": {
+            "0.90": 302.5,
+            "0.95": 302.5,
+            "0.99": 287.94794009438726
+          },
+          "max_ef": 96,
+          "allow_us": 59.81,
+          "passing_mean": 10154.4,
+          "front": [
+            [
+              0.9564,
+              302.5
+            ],
+            [
+              0.988,
+              300.5
+            ],
+            [
+              0.9918,
+              277.1
+            ]
+          ]
+        },
+        "hnswlib": {
+          "best_recall": 0.9932,
+          "qps": {
+            "0.90": 200.3,
+            "0.95": 200.3,
+            "0.99": 116.94064153352399
+          },
+          "max_ef": 24,
+          "allow_us": 48.71,
+          "passing_mean": 10154.4,
+          "front": [
+            [
+              0.9746,
+              200.3
+            ],
+            [
+              0.9872,
+              137.6
+            ],
+            [
+              0.9932,
+              97.1
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 61.45454545454545,
+        "max": 314.0,
+        "samples": 11,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "date-own",
+      "level": 0.02,
+      "remeasured": false,
+      "load": {
+        "mean": 0.5847391304347827,
+        "max": 1.734,
+        "samples": 23,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 0.9942,
+          "qps": {
+            "0.90": 303.3,
+            "0.95": 303.3,
+            "0.99": 155.96153069412574
+          },
+          "max_ef": 32,
+          "allow_us": 52.55,
+          "passing_mean": 20145.2,
+          "front": [
+            [
+              0.9586,
+              303.3
+            ],
+            [
+              0.9788,
+              219.5
+            ],
+            [
+              0.9894,
+              161.1
+            ],
+            [
+              0.9942,
+              124.3
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 0.9916,
+          "qps": {
+            "0.90": 861.9074131593081,
+            "0.95": 610.2821035295108,
+            "0.99": 291.60387733682114
+          },
+          "max_ef": 256,
+          "allow_us": 119.1,
+          "passing_mean": 20145.2,
+          "front": [
+            [
+              0.7544,
+              1074.1
+            ],
+            [
+              0.8222,
+              987.5
+            ],
+            [
+              0.8652,
+              898.1
+            ],
+            [
+              0.9004,
+              861.5
+            ],
+            [
+              0.9336,
+              737.1
+            ],
+            [
+              0.9484,
+              621.6
+            ],
+            [
+              0.9686,
+              492.9
+            ],
+            [
+              0.976,
+              431.4
+            ],
+            [
+              0.9862,
+              327.2
+            ],
+            [
+              0.9916,
+              277.8
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 958.2,
+        "max": 2584.0,
+        "samples": 10,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "date-own",
+      "level": 0.05,
+      "remeasured": true,
+      "load": {
+        "mean": 0.1386923076923077,
+        "max": 0.368,
+        "samples": 13,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 0.9904,
+          "qps": {
+            "0.90": 721.7,
+            "0.95": 661.2137399155699,
+            "0.99": 285.4040351167716
+          },
+          "max_ef": 32,
+          "allow_us": 83.45,
+          "passing_mean": 50153.4,
+          "front": [
+            [
+              0.944,
+              721.7
+            ],
+            [
+              0.9714,
+              483.9
+            ],
+            [
+              0.9854,
+              344.1
+            ],
+            [
+              0.9904,
+              280.8
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 0.9926,
+          "qps": {
+            "0.90": 1534.9780042678958,
+            "0.95": 1066.3945257978369,
+            "0.99": 458.2747822469707
+          },
+          "max_ef": 192,
+          "allow_us": 83.3,
+          "passing_mean": 50153.4,
+          "front": [
+            [
+              0.7952,
+              2421.8
+            ],
+            [
+              0.8592,
+              1839.9
+            ],
+            [
+              0.908,
+              1481.4
+            ],
+            [
+              0.9302,
+              1308.6
+            ],
+            [
+              0.954,
+              1023.2
+            ],
+            [
+              0.9668,
+              852.9
+            ],
+            [
+              0.9808,
+              636.0
+            ],
+            [
+              0.9876,
+              534.9
+            ],
+            [
+              0.9926,
+              387.6
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 268.6,
+        "max": 886.0,
+        "samples": 5,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "date-own",
+      "level": 0.1,
+      "remeasured": false,
+      "load": {
+        "mean": 0.6732142857142858,
+        "max": 2.733,
+        "samples": 14,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 0.9928,
+          "qps": {
+            "0.90": 1195.9,
+            "0.95": 788.1265121551456,
+            "0.99": 302.1798708974937
+          },
+          "max_ef": 64,
+          "allow_us": 105.04,
+          "passing_mean": 100157.3,
+          "front": [
+            [
+              0.9138,
+              1195.9
+            ],
+            [
+              0.951,
+              779.1
+            ],
+            [
+              0.9694,
+              547.7
+            ],
+            [
+              0.981,
+              458.8
+            ],
+            [
+              0.9882,
+              334.0
+            ],
+            [
+              0.9928,
+              258.6
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 0.9914,
+          "qps": {
+            "0.90": 1662.5187054359808,
+            "0.95": 1083.3732458818465,
+            "0.99": 394.2004630325539
+          },
+          "max_ef": 192,
+          "allow_us": 152.77,
+          "passing_mean": 100157.3,
+          "front": [
+            [
+              0.7932,
+              2921.6
+            ],
+            [
+              0.8572,
+              2183.1
+            ],
+            [
+              0.8996,
+              1667.9
+            ],
+            [
+              0.9256,
+              1351.9
+            ],
+            [
+              0.9562,
+              1024.1
+            ],
+            [
+              0.966,
+              829.8
+            ],
+            [
+              0.9818,
+              647.6
+            ],
+            [
+              0.9866,
+              494.4
+            ],
+            [
+              0.9914,
+              359.1
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 753.2,
+        "max": 1294.0,
+        "samples": 5,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "date-own",
+      "level": 0.2,
+      "remeasured": true,
+      "load": {
+        "mean": 0.1624,
+        "max": 0.266,
+        "samples": 15,
+        "flagged": false
+      },
+      "methods": {
+        "planner": {
+          "best_recall": 0.9922,
+          "qps": {
+            "0.90": 1816.5311020791153,
+            "0.95": 1098.562064222927,
+            "0.99": 390.1459514127671
+          },
+          "max_ef": 192,
+          "allow_us": 213.59,
+          "passing_mean": 200125.8,
+          "front": [
+            [
+              0.8164,
+              2745.8
+            ],
+            [
+              0.8804,
+              2064.4
+            ],
+            [
+              0.9204,
+              1590.1
+            ],
+            [
+              0.9422,
+              1273.6
+            ],
+            [
+              0.9628,
+              861.9
+            ],
+            [
+              0.9744,
+              738.1
+            ],
+            [
+              0.983,
+              593.5
+            ],
+            [
+              0.9874,
+              467.3
+            ],
+            [
+              0.9922,
+              334.9
+            ]
+          ]
+        },
+        "hnswlib": {
+          "best_recall": 0.9936,
+          "qps": {
+            "0.90": 1465.4,
+            "0.95": 1139.879556074906,
+            "0.99": 348.645171351504
+          },
+          "max_ef": 128,
+          "allow_us": 241.3,
+          "passing_mean": 200125.8,
+          "front": [
+            [
+              0.927,
+              1465.4
+            ],
+            [
+              0.955,
+              1079.3
+            ],
+            [
+              0.9696,
+              866.5
+            ],
+            [
+              0.9818,
+              626.1
+            ],
+            [
+              0.9866,
+              498.0
+            ],
+            [
+              0.9896,
+              357.7
+            ],
+            [
+              0.9936,
+              276.8
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 3085.1666666666665,
+        "max": 11332.0,
+        "samples": 6,
+        "flagged": true
+      },
+      "slow_median": true
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "date-own",
+      "level": 0.5,
+      "remeasured": false,
+      "load": {
+        "mean": 0.141,
+        "max": 0.213,
+        "samples": 10,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 0.9916,
+          "qps": {
+            "0.90": 2395.4598795560114,
+            "0.95": 1602.0947938769953,
+            "0.99": 634.1990168533306
+          },
+          "max_ef": 128,
+          "allow_us": 327.27,
+          "passing_mean": 500127.0,
+          "front": [
+            [
+              0.8178,
+              3592.6
+            ],
+            [
+              0.8854,
+              2659.3
+            ],
+            [
+              0.923,
+              2031.9
+            ],
+            [
+              0.9454,
+              1703.9
+            ],
+            [
+              0.968,
+              1258.9
+            ],
+            [
+              0.977,
+              1018.2
+            ],
+            [
+              0.9872,
+              740.4
+            ],
+            [
+              0.9916,
+              580.5
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 0.9916,
+          "qps": {
+            "0.90": 2335.4950441875453,
+            "0.95": 1712.8837301321826,
+            "0.99": 639.0293335609136
+          },
+          "max_ef": 128,
+          "allow_us": 337.5,
+          "passing_mean": 500127.0,
+          "front": [
+            [
+              0.8074,
+              3599.9
+            ],
+            [
+              0.8788,
+              2716.3
+            ],
+            [
+              0.919,
+              2039.8
+            ],
+            [
+              0.9466,
+              1815.4
+            ],
+            [
+              0.9676,
+              1267.8
+            ],
+            [
+              0.9776,
+              1084.3
+            ],
+            [
+              0.9878,
+              745.1
+            ],
+            [
+              0.9916,
+              571.5
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 105.33333333333333,
+        "max": 250.0,
+        "samples": 3,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "date-rand",
+      "level": 0.001,
+      "remeasured": false,
+      "load": {
+        "mean": 0.10553333333333333,
+        "max": 0.179,
+        "samples": 30,
+        "flagged": false
+      },
+      "methods": {
+        "planner": {
+          "best_recall": 1.0,
+          "qps": {
+            "0.90": 1633.8,
+            "0.95": 1633.8,
+            "0.99": 1633.8
+          },
+          "max_ef": 10,
+          "allow_us": 40.77,
+          "passing_mean": 1159.6,
+          "front": [
+            [
+              1.0,
+              1633.8
+            ]
+          ]
+        },
+        "hnswlib": {
+          "best_recall": 0.9966,
+          "qps": {
+            "0.90": 21.5,
+            "0.95": 21.5,
+            "0.99": 20.44447116499575
+          },
+          "max_ef": 16,
+          "allow_us": 47.79,
+          "passing_mean": 1159.6,
+          "front": [
+            [
+              0.9888,
+              21.5
+            ],
+            [
+              0.9966,
+              15.5
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 196.0,
+        "max": 196.0,
+        "samples": 1,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "date-rand",
+      "level": 0.002,
+      "remeasured": false,
+      "load": {
+        "mean": 0.11914285714285715,
+        "max": 0.213,
+        "samples": 35,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 0.995,
+          "qps": {
+            "0.90": 31.4,
+            "0.95": 31.4,
+            "0.99": 29.51395620538712
+          },
+          "max_ef": 16,
+          "allow_us": 50.98,
+          "passing_mean": 2153.0,
+          "front": [
+            [
+              0.9888,
+              31.4
+            ],
+            [
+              0.995,
+              22.8
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 1.0,
+          "qps": {
+            "0.90": 817.1,
+            "0.95": 817.1,
+            "0.99": 817.1
+          },
+          "max_ef": 10,
+          "allow_us": 42.01,
+          "passing_mean": 2153.0,
+          "front": [
+            [
+              1.0,
+              817.1
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 19.566666666666666,
+        "max": 244.0,
+        "samples": 30,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "date-rand",
+      "level": 0.005,
+      "remeasured": false,
+      "load": {
+        "mean": 0.11745454545454546,
+        "max": 0.222,
+        "samples": 22,
+        "flagged": false
+      },
+      "methods": {
+        "planner": {
+          "best_recall": 0.999,
+          "qps": {
+            "0.90": 393.5,
+            "0.95": 393.5,
+            "0.99": 393.5
+          },
+          "max_ef": 10,
+          "allow_us": 43.82,
+          "passing_mean": 5166.9,
+          "front": [
+            [
+              0.999,
+              393.5
+            ]
+          ]
+        },
+        "hnswlib": {
+          "best_recall": 0.9936,
+          "qps": {
+            "0.90": 59.1,
+            "0.95": 59.1,
+            "0.99": 50.645236696060685
+          },
+          "max_ef": 16,
+          "allow_us": 46.93,
+          "passing_mean": 5166.9,
+          "front": [
+            [
+              0.9864,
+              59.1
+            ],
+            [
+              0.9936,
+              43.4
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 138.88235294117646,
+        "max": 1306.0,
+        "samples": 17,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "date-rand",
+      "level": 0.01,
+      "remeasured": false,
+      "load": {
+        "mean": 0.11009375,
+        "max": 0.213,
+        "samples": 32,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 0.9932,
+          "qps": {
+            "0.90": 92.0,
+            "0.95": 92.0,
+            "0.99": 58.14076098721284
+          },
+          "max_ef": 24,
+          "allow_us": 53.52,
+          "passing_mean": 10171.5,
+          "front": [
+            [
+              0.971,
+              92.0
+            ],
+            [
+              0.9858,
+              68.0
+            ],
+            [
+              0.9932,
+              51.6
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 0.9904,
+          "qps": {
+            "0.90": 255.3,
+            "0.95": 255.3,
+            "0.99": 249.6313463617478
+          },
+          "max_ef": 64,
+          "allow_us": 46.16,
+          "passing_mean": 10171.5,
+          "front": [
+            [
+              0.9708,
+              255.3
+            ],
+            [
+              0.9836,
+              254.7
+            ],
+            [
+              0.9886,
+              251.5
+            ],
+            [
+              0.9904,
+              249.1
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 194.1,
+        "max": 1284.0,
+        "samples": 10,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "date-rand",
+      "level": 0.02,
+      "remeasured": false,
+      "load": {
+        "mean": 0.11812121212121213,
+        "max": 0.197,
+        "samples": 33,
+        "flagged": false
+      },
+      "methods": {
+        "planner": {
+          "best_recall": 0.994,
+          "qps": {
+            "0.90": 503.60726887010856,
+            "0.95": 438.14543425024766,
+            "0.99": 241.22667080128704
+          },
+          "max_ef": 384,
+          "allow_us": 53.63,
+          "passing_mean": 20153.0,
+          "front": [
+            [
+              0.8296,
+              547.8
+            ],
+            [
+              0.875,
+              525.0
+            ],
+            [
+              0.9024,
+              501.6
+            ],
+            [
+              0.939,
+              460.3
+            ],
+            [
+              0.9546,
+              429.2
+            ],
+            [
+              0.9704,
+              371.0
+            ],
+            [
+              0.98,
+              349.2
+            ],
+            [
+              0.9864,
+              290.4
+            ],
+            [
+              0.9896,
+              246.3
+            ],
+            [
+              0.994,
+              195.9
+            ]
+          ]
+        },
+        "hnswlib": {
+          "best_recall": 0.9926,
+          "qps": {
+            "0.90": 141.5,
+            "0.95": 141.5,
+            "0.99": 77.65331059774698
+          },
+          "max_ef": 32,
+          "allow_us": 60.81,
+          "passing_mean": 20153.0,
+          "front": [
+            [
+              0.9606,
+              141.5
+            ],
+            [
+              0.979,
+              107.5
+            ],
+            [
+              0.989,
+              82.0
+            ],
+            [
+              0.9926,
+              67.4
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 128.91666666666666,
+        "max": 1318.0,
+        "samples": 12,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "date-rand",
+      "level": 0.05,
+      "remeasured": false,
+      "load": {
+        "mean": 0.10538095238095238,
+        "max": 0.211,
+        "samples": 21,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 0.9904,
+          "qps": {
+            "0.90": 271.5,
+            "0.95": 264.2072586351567,
+            "0.99": 134.8451924971712
+          },
+          "max_ef": 32,
+          "allow_us": 77.49,
+          "passing_mean": 50166.9,
+          "front": [
+            [
+              0.9474,
+              271.5
+            ],
+            [
+              0.9722,
+              209.4
+            ],
+            [
+              0.986,
+              158.3
+            ],
+            [
+              0.9904,
+              132.7
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 0.9936,
+          "qps": {
+            "0.90": 1001.3062907539858,
+            "0.95": 741.7850909240125,
+            "0.99": 324.8224578491942
+          },
+          "max_ef": 256,
+          "allow_us": 78.43,
+          "passing_mean": 50166.9,
+          "front": [
+            [
+              0.7744,
+              1367.8
+            ],
+            [
+              0.8386,
+              1152.6
+            ],
+            [
+              0.888,
+              1026.7
+            ],
+            [
+              0.9172,
+              966.0
+            ],
+            [
+              0.9442,
+              794.5
+            ],
+            [
+              0.957,
+              682.8
+            ],
+            [
+              0.9752,
+              558.4
+            ],
+            [
+              0.983,
+              449.2
+            ],
+            [
+              0.9894,
+              333.6
+            ],
+            [
+              0.9936,
+              276.8
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 17.714285714285715,
+        "max": 30.0,
+        "samples": 7,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "date-rand",
+      "level": 0.1,
+      "remeasured": false,
+      "load": {
+        "mean": 0.1196842105263158,
+        "max": 0.234,
+        "samples": 19,
+        "flagged": false
+      },
+      "methods": {
+        "planner": {
+          "best_recall": 0.992,
+          "qps": {
+            "0.90": 1416.0452984644942,
+            "0.95": 950.6129120734424,
+            "0.99": 359.44279262084683
+          },
+          "max_ef": 256,
+          "allow_us": 100.99,
+          "passing_mean": 100153.7,
+          "front": [
+            [
+              0.7482,
+              2944.8
+            ],
+            [
+              0.8198,
+              2321.8
+            ],
+            [
+              0.8766,
+              1705.0
+            ],
+            [
+              0.9052,
+              1358.8
+            ],
+            [
+              0.9404,
+              1051.2
+            ],
+            [
+              0.9566,
+              887.1
+            ],
+            [
+              0.9744,
+              651.8
+            ],
+            [
+              0.982,
+              522.8
+            ],
+            [
+              0.9896,
+              373.2
+            ],
+            [
+              0.992,
+              297.9
+            ]
+          ]
+        },
+        "hnswlib": {
+          "best_recall": 0.9914,
+          "qps": {
+            "0.90": 381.0,
+            "0.95": 305.46615888405097,
+            "0.99": 153.8463214301968
+          },
+          "max_ef": 48,
+          "allow_us": 163.17,
+          "passing_mean": 100153.7,
+          "front": [
+            [
+              0.922,
+              381.0
+            ],
+            [
+              0.9558,
+              291.8
+            ],
+            [
+              0.9744,
+              230.0
+            ],
+            [
+              0.9834,
+              191.9
+            ],
+            [
+              0.9914,
+              146.8
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 218.6,
+        "max": 1214.0,
+        "samples": 10,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "date-rand",
+      "level": 0.2,
+      "remeasured": false,
+      "load": {
+        "mean": 0.10030000000000001,
+        "max": 0.164,
+        "samples": 20,
+        "flagged": false
+      },
+      "methods": {
+        "hnswlib": {
+          "best_recall": 0.9934,
+          "qps": {
+            "0.90": 675.4298017206717,
+            "0.95": 476.2351996113789,
+            "0.99": 197.92902040182636
+          },
+          "max_ef": 96,
+          "allow_us": 156.97,
+          "passing_mean": 200137.1,
+          "front": [
+            [
+              0.886,
+              740.4
+            ],
+            [
+              0.9324,
+              546.1
+            ],
+            [
+              0.9576,
+              448.9
+            ],
+            [
+              0.9708,
+              371.2
+            ],
+            [
+              0.9814,
+              278.4
+            ],
+            [
+              0.9868,
+              225.4
+            ],
+            [
+              0.9934,
+              172.4
+            ]
+          ]
+        },
+        "planner": {
+          "best_recall": 0.9914,
+          "qps": {
+            "0.90": 1394.5841562375404,
+            "0.95": 884.5812608719068,
+            "0.99": 298.8446152240126
+          },
+          "max_ef": 256,
+          "allow_us": 160.77,
+          "passing_mean": 200137.1,
+          "front": [
+            [
+              0.759,
+              2738.5
+            ],
+            [
+              0.831,
+              2047.7
+            ],
+            [
+              0.8826,
+              1611.4
+            ],
+            [
+              0.9066,
+              1320.2
+            ],
+            [
+              0.94,
+              1024.4
+            ],
+            [
+              0.955,
+              822.0
+            ],
+            [
+              0.9714,
+              607.4
+            ],
+            [
+              0.98,
+              473.2
+            ],
+            [
+              0.9878,
+              343.5
+            ],
+            [
+              0.9914,
+              273.5
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 21.571428571428573,
+        "max": 67.0,
+        "samples": 7,
+        "flagged": false
+      },
+      "slow_median": false
+    },
+    {
+      "dataset": "arxiv-1m",
+      "workload": "date-rand",
+      "level": 0.5,
+      "remeasured": false,
+      "load": {
+        "mean": 0.10669999999999999,
+        "max": 0.175,
+        "samples": 10,
+        "flagged": false
+      },
+      "methods": {
+        "planner": {
+          "best_recall": 0.9918,
+          "qps": {
+            "0.90": 2219.4912802088757,
+            "0.95": 1498.3981097501758,
+            "0.99": 587.8594512425889
+          },
+          "max_ef": 128,
+          "allow_us": 346.69,
+          "passing_mean": 500112.7,
+          "front": [
+            [
+              0.816,
+              3196.1
+            ],
+            [
+              0.8808,
+              2590.2
+            ],
+            [
+              0.924,
+              1829.8
+            ],
+            [
+              0.9466,
+              1578.6
+            ],
+            [
+              0.9684,
+              1130.0
+            ],
+            [
+              0.9778,
+              909.7
+            ],
+            [
+              0.9876,
+              674.1
+            ],
+            [
+              0.9918,
+              530.5
+            ]
+          ]
+        },
+        "hnswlib": {
+          "best_recall": 0.991,
+          "qps": {
+            "0.90": 1745.1896527559602,
+            "0.95": 1205.3471909041045,
+            "0.99": 535.3950031948901
+          },
+          "max_ef": 96,
+          "allow_us": 340.32,
+          "passing_mean": 500112.7,
+          "front": [
+            [
+              0.846,
+              2190.1
+            ],
+            [
+              0.8996,
+              1749.2
+            ],
+            [
+              0.9376,
+              1406.5
+            ],
+            [
+              0.9558,
+              1121.4
+            ],
+            [
+              0.9734,
+              860.7
+            ],
+            [
+              0.9818,
+              706.4
+            ],
+            [
+              0.991,
+              517.6
+            ]
+          ]
+        }
+      },
+      "paging": {
+        "mean": 86.66666666666667,
+        "max": 125.0,
+        "samples": 3,
+        "flagged": false
+      },
+      "slow_median": false
+    }
+  ]
+}
