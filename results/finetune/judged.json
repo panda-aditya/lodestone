@@ -1,0 +1,16 @@
+{
+  "dataset": "trec-covid",
+  "judged@10": {
+    "base": 0.914,
+    "ft": 0.842
+  },
+  "condensed_ndcg@10": {
+    "mean_a": 0.8345248205094016,
+    "mean_b": 0.814260238808568,
+    "delta": -0.020264581700833693,
+    "ci_low": -0.05672145529769771,
+    "ci_high": 0.021753372988229287,
+    "queries": 50.0
+  },
+  "code_version": "c1aaf85039273c2a4b5a34b2f4f280581ed7cd1a"
+}
