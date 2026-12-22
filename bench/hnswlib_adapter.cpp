@@ -90,6 +90,19 @@ void HnswlibIndex::load(const std::filesystem::path& path, std::size_t capacity)
                                                                      capacity);
 }
 
+const float* HnswlibIndex::vector(std::uint32_t id) const {
+    const auto& h = *impl_->index;
+    return reinterpret_cast<const float*>(h.getDataByInternalId(h.label_lookup_.at(id)));
+}
+
+std::uint64_t HnswlibIndex::touch() const {
+    const auto& h = *impl_->index;
+    const std::size_t bytes = h.cur_element_count * h.size_data_per_element_;
+    std::uint64_t sum = 0;
+    for (std::size_t i = 0; i < bytes; i += 1024) sum += static_cast<unsigned char>(h.data_level0_memory_[i]);
+    return sum;
+}
+
 std::size_t HnswlibIndex::memory_bytes() const {
     const auto& h = *impl_->index;
     std::size_t bytes = h.max_elements_ * h.size_data_per_element_;
