@@ -28,6 +28,7 @@ Phases 1 to 5 of 8 are complete. Phase 1 covers the build, CI, distance kernels,
 | `lodestone.embed`, `lodestone.beir`, `lodestone.retrieval` | bge-base embeddings made on the local GPU, the BEIR datasets checked against pinned digests, and nDCG@10 and recall@100 with paired bootstrap intervals |
 | `lodestone.finetune`, `lodestone.ft_verdict` | Fine-tuning on SciFact and NFCorpus under a fixed budget, selection on dev data, and one reading of the test splits |
 | `lodestone.e2e` | What filtered search and compression cost in nDCG@10, against exact search over the same embeddings |
+| `site/`, `lodestone.demo` | The report site: the curves and tables drawn from the committed result files, and this engine compiled to WebAssembly searching 10,000 arXiv papers in the browser. Its build checks the page's figures against this README and the browser's answers against the native engine's |
 
 ## Results so far
 
