@@ -1,0 +1,411 @@
+{
+  "dataset": "nfcorpus",
+  "tag": "ft",
+  "split": "test",
+  "ef": 256,
+  "planner": {
+    "exact_threshold": 2000,
+    "probe_limit": 200.0,
+    "navigate_rate": 0.3
+  },
+  "filter_seed": 20261222,
+  "rows": [
+    {
+      "selectivity": 0.5,
+      "allowed": 1816,
+      "queries": 299,
+      "exact": {
+        "ndcg@10": 0.3640161090177262,
+        "recall@100": 0.47013450923411687
+      },
+      "planner": {
+        "ann_recall@100": 1.0,
+        "ndcg@10": {
+          "mean_a": 0.3640161090177262,
+          "mean_b": 0.3640161090177262,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 299.0
+        },
+        "recall@100": {
+          "mean_a": 0.47013450923411687,
+          "mean_b": 0.47013450923411687,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 299.0
+        }
+      },
+      "navigate": {
+        "ann_recall@100": 0.9996989966555184,
+        "ndcg@10": {
+          "mean_a": 0.3640161090177262,
+          "mean_b": 0.3640161090177262,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 299.0
+        },
+        "recall@100": {
+          "mean_a": 0.47013450923411687,
+          "mean_b": 0.47013450923411687,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 299.0
+        }
+      },
+      "traverse": {
+        "ann_recall@100": 0.9998662207357861,
+        "ndcg@10": {
+          "mean_a": 0.3640161090177262,
+          "mean_b": 0.3640161090177262,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 299.0
+        },
+        "recall@100": {
+          "mean_a": 0.47013450923411687,
+          "mean_b": 0.47013450923411687,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 299.0
+        }
+      }
+    },
+    {
+      "selectivity": 0.2,
+      "allowed": 727,
+      "queries": 274,
+      "exact": {
+        "ndcg@10": 0.3152812126346829,
+        "recall@100": 0.5617638563989028
+      },
+      "planner": {
+        "ann_recall@100": 1.0,
+        "ndcg@10": {
+          "mean_a": 0.3152812126346829,
+          "mean_b": 0.3152812126346829,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 274.0
+        },
+        "recall@100": {
+          "mean_a": 0.5617638563989028,
+          "mean_b": 0.5617638563989028,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 274.0
+        }
+      },
+      "navigate": {
+        "ann_recall@100": 1.0,
+        "ndcg@10": {
+          "mean_a": 0.3152812126346829,
+          "mean_b": 0.3152812126346829,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 274.0
+        },
+        "recall@100": {
+          "mean_a": 0.5617638563989028,
+          "mean_b": 0.5617638563989028,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 274.0
+        }
+      },
+      "traverse": {
+        "ann_recall@100": 0.9998540145985403,
+        "ndcg@10": {
+          "mean_a": 0.3152812126346829,
+          "mean_b": 0.3152812126346829,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 274.0
+        },
+        "recall@100": {
+          "mean_a": 0.5617638563989028,
+          "mean_b": 0.5619559424534553,
+          "delta": 0.00019208605455243928,
+          "ci_low": 0.0,
+          "ci_high": 0.0005762581636573178,
+          "queries": 274.0
+        }
+      }
+    },
+    {
+      "selectivity": 0.1,
+      "allowed": 363,
+      "queries": 225,
+      "exact": {
+        "ndcg@10": 0.3326782390056745,
+        "recall@100": 0.7375778336468873
+      },
+      "planner": {
+        "ann_recall@100": 1.0,
+        "ndcg@10": {
+          "mean_a": 0.3326782390056745,
+          "mean_b": 0.3326782390056745,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 225.0
+        },
+        "recall@100": {
+          "mean_a": 0.7375778336468873,
+          "mean_b": 0.7375778336468873,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 225.0
+        }
+      },
+      "navigate": {
+        "ann_recall@100": 1.0,
+        "ndcg@10": {
+          "mean_a": 0.3326782390056745,
+          "mean_b": 0.3326782390056745,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 225.0
+        },
+        "recall@100": {
+          "mean_a": 0.7375778336468873,
+          "mean_b": 0.7375778336468873,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 225.0
+        }
+      },
+      "traverse": {
+        "ann_recall@100": 1.0,
+        "ndcg@10": {
+          "mean_a": 0.3326782390056745,
+          "mean_b": 0.3326782390056745,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 225.0
+        },
+        "recall@100": {
+          "mean_a": 0.7375778336468873,
+          "mean_b": 0.7375778336468873,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 225.0
+        }
+      }
+    },
+    {
+      "selectivity": 0.05,
+      "allowed": 182,
+      "queries": 184,
+      "exact": {
+        "ndcg@10": 0.3738391111119913,
+        "recall@100": 0.848462549307651
+      },
+      "planner": {
+        "ann_recall@100": 1.0,
+        "ndcg@10": {
+          "mean_a": 0.3738391111119913,
+          "mean_b": 0.3738391111119913,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 184.0
+        },
+        "recall@100": {
+          "mean_a": 0.848462549307651,
+          "mean_b": 0.848462549307651,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 184.0
+        }
+      },
+      "navigate": {
+        "ann_recall@100": 1.0,
+        "ndcg@10": {
+          "mean_a": 0.3738391111119913,
+          "mean_b": 0.3738391111119913,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 184.0
+        },
+        "recall@100": {
+          "mean_a": 0.848462549307651,
+          "mean_b": 0.848462549307651,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 184.0
+        }
+      },
+      "traverse": {
+        "ann_recall@100": 1.0,
+        "ndcg@10": {
+          "mean_a": 0.3738391111119913,
+          "mean_b": 0.3738391111119913,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 184.0
+        },
+        "recall@100": {
+          "mean_a": 0.848462549307651,
+          "mean_b": 0.848462549307651,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 184.0
+        }
+      }
+    },
+    {
+      "selectivity": 0.02,
+      "allowed": 73,
+      "queries": 102,
+      "exact": {
+        "ndcg@10": 0.42526059865050514,
+        "recall@100": 1.0
+      },
+      "planner": {
+        "ann_recall@100": 1.0,
+        "ndcg@10": {
+          "mean_a": 0.42526059865050514,
+          "mean_b": 0.42526059865050514,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 102.0
+        },
+        "recall@100": {
+          "mean_a": 1.0,
+          "mean_b": 1.0,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 102.0
+        }
+      },
+      "navigate": {
+        "ann_recall@100": 1.0,
+        "ndcg@10": {
+          "mean_a": 0.42526059865050514,
+          "mean_b": 0.42526059865050514,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 102.0
+        },
+        "recall@100": {
+          "mean_a": 1.0,
+          "mean_b": 1.0,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 102.0
+        }
+      },
+      "traverse": {
+        "ann_recall@100": 1.0,
+        "ndcg@10": {
+          "mean_a": 0.42526059865050514,
+          "mean_b": 0.42526059865050514,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 102.0
+        },
+        "recall@100": {
+          "mean_a": 1.0,
+          "mean_b": 1.0,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 102.0
+        }
+      }
+    },
+    {
+      "selectivity": 0.01,
+      "allowed": 36,
+      "queries": 72,
+      "exact": {
+        "ndcg@10": 0.46340281420118196,
+        "recall@100": 1.0
+      },
+      "planner": {
+        "ann_recall@100": 1.0,
+        "ndcg@10": {
+          "mean_a": 0.46340281420118196,
+          "mean_b": 0.46340281420118196,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 72.0
+        },
+        "recall@100": {
+          "mean_a": 1.0,
+          "mean_b": 1.0,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 72.0
+        }
+      },
+      "navigate": {
+        "ann_recall@100": 1.0,
+        "ndcg@10": {
+          "mean_a": 0.46340281420118196,
+          "mean_b": 0.46340281420118196,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 72.0
+        },
+        "recall@100": {
+          "mean_a": 1.0,
+          "mean_b": 1.0,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 72.0
+        }
+      },
+      "traverse": {
+        "ann_recall@100": 1.0,
+        "ndcg@10": {
+          "mean_a": 0.46340281420118196,
+          "mean_b": 0.46340281420118196,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 72.0
+        },
+        "recall@100": {
+          "mean_a": 1.0,
+          "mean_b": 1.0,
+          "delta": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "queries": 72.0
+        }
+      }
+    }
+  ],
+  "code_version": "9aa8e1f19fdb709c1ab7bf244f3c44a670c783ee"
+}

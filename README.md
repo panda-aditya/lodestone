@@ -4,7 +4,7 @@ A vector search engine in C++20 with a Python retrieval layer. It is built to an
 
 ## Status
 
-Phases 1 to 3 of 8 are complete. Phase 1 covers the build, CI, distance kernels, dataset tooling, exact search and the trial registry. Phase 2 covers the HNSW index and its comparison with hnswlib, which passed. Phase 3 covers filtered search and its pre-declared evaluation. Two versions of the filtered-search planner each met one of its two pass criteria and failed the other; the second fails it at 15 settings where the first failed at 36. The plan is in [`docs/PLAN.md`](docs/PLAN.md) and every decision behind it, with its reason, in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+Phases 1 to 5 of 8 are complete. Phase 1 covers the build, CI, distance kernels, dataset tooling, exact search and the trial registry. Phase 2 covers the HNSW index and its comparison with hnswlib, which passed. Phase 3 covers filtered search and its pre-declared evaluation. Two versions of the filtered-search planner each met one of its two pass criteria and failed the other; the second fails it at 15 settings where the first failed at 36. Phase 4 covers the Python bindings, local embeddings and retrieval quality on three BEIR test sets, which passed its criterion. Phase 5 covers a fine-tuned embedding model, which failed its pass bar, and the end-to-end cost of filters and compression. The plan is in [`docs/PLAN.md`](docs/PLAN.md) and every decision behind it, with its reason, in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## What's here
 
@@ -23,6 +23,11 @@ Phases 1 to 3 of 8 are complete. Phase 1 covers the build, CI, distance kernels,
 | `FilterIndex`, filtered `HnswIndex::search` | Labels and one integer attribute per vector; a query filter of any-of labels, all-of labels and a range, combined with AND. The planner counts the passing vectors exactly and probes the pass rate around the node where the query's descent reaches level 0, then scans the passing vectors, walks the graph as hnswlib does, or walks it expanding through neighbours of neighbours that fail the filter (after ACORN-1) |
 | `lodestone.filter_workloads`, `lodestone.yfcc` | Seeded synthetic filter workloads on SIFT and GloVe (random, positively and negatively correlated), and the 1M YFCC subset with its real tags |
 | `lodestone_bench_filter`, `scripts/filter_sweep.sh`, `lodestone.filter_eval`, `lodestone.filter_replay` | Filtered ground truth, the interleaved sweep against hnswlib's filter callback and the ACORN authors' code, calibration of the planner's parameters, and the verdict |
+| `lodestone` Python module | pybind11 bindings to exact search, `HnswIndex`, `FilterIndex` and product quantization, taking NumPy arrays ([`docs/PYTHON.md`](docs/PYTHON.md)) |
+| `ProductQuantizer`, `PqIndex` | k-means codebooks trained in the engine from a seed, asymmetric distances, and graph search over the codes with an optional exact re-rank |
+| `lodestone.embed`, `lodestone.beir`, `lodestone.retrieval` | bge-base embeddings made on the local GPU, the BEIR datasets checked against pinned digests, and nDCG@10 and recall@100 with paired bootstrap intervals |
+| `lodestone.finetune`, `lodestone.ft_verdict` | Fine-tuning on SciFact and NFCorpus under a fixed budget, selection on dev data, and one reading of the test splits |
+| `lodestone.e2e` | What filtered search and compression cost in nDCG@10, against exact search over the same embeddings |
 
 ## Results so far
 
@@ -62,6 +67,25 @@ All three runs, with per-setting tables, are in [`results/hnsw_repro/`](results/
 - **ACORN** (the authors' code, no pass bar, first run only): ACORN-γ is faster than planner v1 at 2 of 40 SIFT and GloVe settings measured, ACORN-1 at none. Both miss 0.95 at many settings below their design selectivity.
 
 Per-setting tables, the ablation of the planner's parts and the measurement notes are in [`results/filtered/`](results/filtered/README.md).
+
+**Retrieval quality through the graph: passed.** With bge-base-en-v1.5 embeddings, replacing exact search with the HNSW graph at ef 256 changes nDCG@10 by at most 0.0016 on SciFact, NFCorpus and TREC-COVID. The criterion was ±0.005. Exact search scores 0.7416, 0.3742 and 0.7794, within 0.0021 of the figures Anserini publishes for the same model. Details: [`results/retrieval/`](results/retrieval/README.md).
+
+**Fine-tuning bge-base: failed.** The bar, fixed in advance, was a gain in nDCG@10 on both test sets with a 95% interval above zero.
+
+| Test set | Queries | bge-base nDCG@10 | Fine-tuned | Δ [95% CI] | Outcome |
+|---|---:|---:|---:|---|---|
+| SciFact | 300 | 0.7416 | 0.8065 | +0.0649 [+0.0334, +0.0989] | pass |
+| NFCorpus | 323 | 0.3742 | 0.3803 | +0.0061 [−0.0099, +0.0214] | fail |
+| TREC-COVID (not trained on) | 50 | 0.7794 | 0.7103 | −0.0691 [−0.1153, −0.0221] | regression |
+
+On NFCorpus recall@100 rose by 0.058, but nDCG@10 was the bar. Much of the TREC-COVID drop comes from documents nobody judged, which count as irrelevant: on judged documents alone it is −0.0203 [−0.0567, +0.0218]. Details: [`results/finetune/`](results/finetune/README.md).
+
+**What filters and compression cost a person searching** (bge-base, against exact search):
+
+- **Random filters on TREC-COVID** cost the planner under 0.003 nDCG@10 at every selectivity from 0.5 to 0.01, and every interval includes zero.
+- **Searching compressed vectors alone** costs up to 0.115 nDCG@10 at 48 bytes a vector (TREC-COVID). Re-ranking the best 256 candidates with their full vectors brings the largest loss on any dataset down to 0.0020.
+
+Details, and the same measurements for the fine-tuned model: [`results/e2e/`](results/e2e/README.md).
 
 ## Design notes
 
@@ -136,6 +160,10 @@ The files come from the ANN-benchmarks project. ann-benchmarks.com serves them s
 - The outside-load check sees only Windows processes. A disturbance inside WSL is not caught; one YFCC bucket was affected this way and is marked in its results.
 - One machine for every measurement; results are not claimed to carry over to other hardware.
 - The distance kernels are float32 only; YFCC's uint8 vectors are converted to float32 before indexing.
+- The BEIR datasets carry no metadata suited to filters, so the end-to-end filter results use random ones. Those are the easy case; filters correlated with the query are measured only on the engine benchmarks.
+- TREC-COVID has 50 test queries, so its intervals are wide.
+- Fine-tuning tried six configurations with one seed each, and the best was at the edge of the grid.
+- Compressed search can't be combined with a filter, and its re-rank keeps the full vectors in memory.
 - The YFCC result uses a 1M subset of the 10M benchmark set with its own ground truth, so it isn't comparable with published 10M results.
 
 ## Licence
