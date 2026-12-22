@@ -4,7 +4,7 @@ A vector search engine in C++20 with a Python retrieval layer. It is built to an
 
 ## Status
 
-Phases 1 to 5 of 8 are complete. Phase 1 covers the build, CI, distance kernels, dataset tooling, exact search and the trial registry. Phase 2 covers the HNSW index and its comparison with hnswlib, which passed. Phase 3 covers filtered search and its pre-declared evaluation. Two versions of the filtered-search planner each met one of its two pass criteria and failed the other; the second fails it at 15 settings where the first failed at 36. Phase 4 covers the Python bindings, local embeddings and retrieval quality on three BEIR test sets, which passed its criterion. Phase 5 covers a fine-tuned embedding model, which failed its pass bar, and the end-to-end cost of filters and compression. The plan is in [`docs/PLAN.md`](docs/PLAN.md) and every decision behind it, with its reason, in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+Phases 1 to 6 of 8 are complete. Phase 1 covers the build, CI, distance kernels, dataset tooling, exact search and the trial registry. Phase 2 covers the HNSW index and its comparison with hnswlib, which passed. Phase 3 covers filtered search and its pre-declared evaluation. Two versions of the filtered-search planner each met one of its two pass criteria and failed the other; the second fails it at 15 settings where the first failed at 36. Phase 4 covers the Python bindings, local embeddings and retrieval quality on three BEIR test sets, which passed its criterion. Phase 5 covers a fine-tuned embedding model, which failed its pass bar, and the end-to-end cost of filters and compression. Phase 6 covers product quantization, measured against FAISS IVF-PQ with no pass bar. The plan is in [`docs/PLAN.md`](docs/PLAN.md) and every decision behind it, with its reason, in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## What's here
 
@@ -27,6 +27,7 @@ Phases 1 to 5 of 8 are complete. Phase 1 covers the build, CI, distance kernels,
 | `lodestone_bench_filter`, `scripts/filter_sweep.sh`, `lodestone.filter_eval`, `lodestone.filter_replay` | Filtered ground truth, the interleaved sweep against hnswlib's filter callback and the ACORN authors' code, calibration of the planner's parameters, and the verdict |
 | `lodestone` Python module | pybind11 bindings to exact search, `HnswIndex`, `FilterIndex` and product quantization, taking NumPy arrays ([`docs/PYTHON.md`](docs/PYTHON.md)) |
 | `ProductQuantizer`, `PqIndex` | k-means codebooks trained in the engine from a seed, asymmetric distances, and graph search over the codes with an optional exact re-rank |
+| `scripts/pq_sweep.sh`, `lodestone.pq_bench` | Run, record and report the comparison of compressed search with FAISS IVF-PQ |
 | `lodestone.embed`, `lodestone.beir`, `lodestone.retrieval` | bge-base embeddings made on the local GPU, the BEIR datasets checked against pinned digests, and nDCG@10 and recall@100 with paired bootstrap intervals |
 | `lodestone.finetune`, `lodestone.ft_verdict` | Fine-tuning on SciFact and NFCorpus under a fixed budget, selection on dev data, and one reading of the test splits |
 | `lodestone.e2e` | What filtered search and compression cost in nDCG@10, against exact search over the same embeddings |
@@ -88,6 +89,16 @@ On NFCorpus recall@100 rose by 0.058, but nDCG@10 was the bar. Much of the TREC-
 - **Searching compressed vectors alone** costs up to 0.115 nDCG@10 at 48 bytes a vector (TREC-COVID). Re-ranking the best 256 candidates with their full vectors brings the largest loss on any dataset down to 0.0020.
 
 Details, and the same measurements for the fine-tuned model: [`results/e2e/`](results/e2e/README.md).
+
+**Product quantization: much less memory, somewhat slower.** Searching one-byte-per-sub-vector codes on the HNSW graph, then re-ranking with the full vectors, against the same graph on full vectors and against FAISS IVF-PQ (single thread, about a million vectors a set, no pass bar):
+
+| Set, recall@10 | Full vectors: bytes a vector, QPS | Lodestone on codes, re-ranked | FAISS IVF-PQ, re-ranked |
+|---|---|---|---|
+| SIFT-1M, 0.95 | 650 B, 6,201 | 157 B, 4,763 (16-byte codes) | 26 B, 2,507 (16-byte codes) |
+| arXiv-1M (768-d), 0.95 | 3,210 B, 1,312 | 333 B, 1,127 (192-byte codes) | 117 B, 578 (96-byte codes) |
+| GloVe, 0.90 | 538 B, 1,077 | 191 B, 675 (50-byte codes) | 60 B, 870 (50-byte codes) |
+
+Each cell is the fastest setting that reaches the recall, with the bytes its search reads per vector, not counting the full vectors kept for re-ranking. Codes alone never reach 0.90 on any set. FAISS is ahead on GloVe at every recall level both reach. Its codes and lists take less memory than Lodestone's codes and graph at every code size, but on SIFT it also keeps a precomputed table that the figure leaves out (67 B a vector at 16-byte codes). Details: [`results/pq/`](results/pq/README.md).
 
 ## Design notes
 
