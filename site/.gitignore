@@ -1,0 +1,9 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+# Generated from ../results and ../registry before each build.
+data/
+# Compiled from ../src by site/wasm/CMakeLists.txt.
+public/wasm/
