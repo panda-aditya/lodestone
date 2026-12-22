@@ -96,11 +96,13 @@ cmake --build build
 BENCH=build/lodestone_bench_service scripts/service_bench.sh results/service/run1
 ```
 
+On 200,000 SIFT vectors, a single write takes 1.9 ms with its log forced to disk and 0.3 ms without. The median search is 13% slower beside a writer that never pauses. Opening takes 42 s from the log and 0.4 s from a snapshot. A compaction holds up the writer for about 10 s. The full results are in [`results/service/`](../results/service/README.md).
+
 ## 7. Limits
 
 - Capacity is fixed when the collection is created, and its memory is reserved then.
 - One writer at a time. Concurrent writes queue.
-- A compaction runs inside the write that triggers it, which can take far longer than the others.
+- A compaction runs inside the write that triggers it, which can take far longer than the others: about 10 s on 200,000 records of 128 dimensions.
 - Building a filter's allow set takes time in proportion to the collection's size.
 - Killing the process is tested; cutting the power is not.
 - On Windows, creating and renaming files is not forced to disk separately, since the system offers no call for it.

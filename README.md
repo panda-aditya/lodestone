@@ -4,7 +4,7 @@ A vector search engine in C++20 with a Python retrieval layer. It is built to an
 
 ## Status
 
-Phases 1 to 6 of 8 are complete. Phase 1 covers the build, CI, distance kernels, dataset tooling, exact search and the trial registry. Phase 2 covers the HNSW index and its comparison with hnswlib, which passed. Phase 3 covers filtered search and its pre-declared evaluation. Two versions of the filtered-search planner each met one of its two pass criteria and failed the other; the second fails it at 15 settings where the first failed at 36. Phase 4 covers the Python bindings, local embeddings and retrieval quality on three BEIR test sets, which passed its criterion. Phase 5 covers a fine-tuned embedding model, which failed its pass bar, and the end-to-end cost of filters and compression. Phase 6 covers product quantization, measured against FAISS IVF-PQ with no pass bar. The plan is in [`docs/PLAN.md`](docs/PLAN.md) and every decision behind it, with its reason, in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+Phases 1 to 6 and 8 of 8 are complete; Phase 7, the report site, is under review. Phase 1 covers the build, CI, distance kernels, dataset tooling, exact search and the trial registry. Phase 2 covers the HNSW index and its comparison with hnswlib, which passed. Phase 3 covers filtered search and its pre-declared evaluation. Two versions of the filtered-search planner each met one of its two pass criteria and failed the other; the second fails it at 15 settings where the first failed at 36. Phase 4 covers the Python bindings, local embeddings and retrieval quality on three BEIR test sets, which passed its criterion. Phase 5 covers a fine-tuned embedding model, which failed its pass bar, and the end-to-end cost of filters and compression. Phase 6 covers product quantization, measured against FAISS IVF-PQ with no pass bar. Phase 8 covers collections that can be changed while they are searched, survive being killed, and can be used over HTTP. The plan is in [`docs/PLAN.md`](docs/PLAN.md) and every decision behind it, with its reason, in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## What's here
 
@@ -110,6 +110,16 @@ Details, and the same measurements for the fine-tuned model: [`results/e2e/`](re
 
 Each cell is the fastest setting that reaches the recall, with the bytes its search reads per vector, not counting the full vectors kept for re-ranking. Codes alone never reach 0.90 on any set. FAISS is ahead on GloVe at every recall level both reach. Its codes and lists take less memory than Lodestone's codes and graph at every code size, but on SIFT it also keeps a precomputed table that the figure leaves out (67 B a vector at 16-byte codes). Details: [`results/pq/`](results/pq/README.md).
 
+**Collections: what durability and writing cost** (200,000 SIFT vectors, no pass bar).
+
+- A single write takes 1.91 ms at the median with its log forced to disk, and 0.31 ms without.
+- Beside a writer that never pauses, the median search takes 160 µs instead of 141 µs, and the 99th percentile 279 µs instead of 221 µs.
+- A compaction holds up the writer, but not searches, for about 10 s.
+- Reopening takes 42.0 s when it replays the log and 0.38 s from a snapshot.
+- After every record was replaced once, recall@10 is 0.9880, against 0.9901 for a collection built afresh.
+
+Details: [`results/service/`](results/service/README.md).
+
 ## Design notes
 
 ### The same distance on every machine
@@ -190,7 +200,7 @@ The files come from the ANN-benchmarks project. ann-benchmarks.com serves them s
 - Filtered-search QPS excludes the time to build each query's allow set, for every method. It is reported separately: 40–457 µs per query on SIFT, 0.18–3.4 ms on YFCC in the second test run, where it exceeds planner v2's search time in every bucket, and 39–347 µs on arXiv.
 - The two arXiv indexes don't fit in this laptop's memory together, so the arXiv filter comparison measures one library at a time instead of interleaving their passes. Ratios within 10% of 1 there are ties.
 - The outside-load check sees only Windows processes. A disturbance inside WSL is not caught; one YFCC bucket was affected this way and is marked in its results.
-- A collection has a fixed capacity and one writer at a time, and a compaction runs inside the write that triggers it. Recovery is tested by killing the process, not by cutting the power.
+- A collection has a fixed capacity and one writer at a time, and a compaction runs inside the write that triggers it, which takes about 10 s on 200,000 records. Recovery is tested by killing the process, not by cutting the power.
 - The HTTP server has no login or encryption and is meant for use from the same machine.
 - One machine for every measurement; results are not claimed to carry over to other hardware.
 - The distance kernels are float32 only; YFCC's uint8 vectors are converted to float32 before indexing.
