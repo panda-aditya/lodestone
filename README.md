@@ -16,7 +16,7 @@ Phases 1 to 6 of 8 are complete. Phase 1 covers the build, CI, distance kernels,
 | Binary file I/O | BigANN `.fbin`, `.u8bin` and `.ibin` in C++ and Python, sizes checked against headers |
 | `lodestone.datasets` | Downloads the ANN-benchmarks SIFT-128 and GloVe-100 sets, checks them against pinned SHA-256 digests and converts them |
 | `lodestone.gt_check` | Compares Lodestone's exact neighbours with the ones ANN-benchmarks ships |
-| Trial registry | `registry/trials.jsonl`: every configuration tried, hash-chained and append-only, recorded before its result is used |
+| Trial registry | `registry/trials.jsonl`: every configuration tried, hash-chained and append-only, recorded before its result is used. Some trials name commits that were later rebuilt with a corrected author; [`registry/rewritten-commits.md`](registry/rewritten-commits.md) maps the old ids to the new |
 | `HnswIndex` | HNSW graph index: insert, parallel build, search with a chosen ef, save and load. A seeded single-threaded build is byte-identical on GCC and MSVC, with its hash pinned in the tests |
 | `lodestone_bench_hnsw` | Builds Lodestone's and hnswlib's indexes from the same data and times single-threaded search with their passes interleaved; recall@10 scored from the ids each returns |
 | `scripts/hnsw_repro.sh`, `lodestone.hnsw_repro` | Run the pre-registered comparison with hnswlib, log outside CPU load, record every point in the registry and compute the verdict |
