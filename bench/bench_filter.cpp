@@ -329,14 +329,19 @@ int run_gt(const Args& a) {
 // ---- search ---------------------------------------------------------------------
 
 int run_search(const Args& a) {
-    const auto base_raw = lodestone::read_fbin(a.data / "base.fbin");
     const auto queries_raw = lodestone::read_fbin(a.data / "query.fbin");
-    auto base = base_raw;
     auto queries = queries_raw;
-    lodestone::prepare_for_metric(a.metric, base);
     lodestone::prepare_for_metric(a.metric, queries);
-    const std::size_t n = base.rows;
-    const std::size_t dim = base.cols;
+    // The indexes keep their own copy of the vectors, so the file is read only
+    // to build one and freed straight after: at 1M x 768 a copy is 3 GB.
+    const auto header = lodestone::read_bin_header(a.data / "base.fbin", sizeof(float));
+    const std::size_t n = header.rows;
+    const std::size_t dim = header.cols;
+    const auto prepared_base = [&] {
+        auto base = lodestone::read_fbin(a.data / "base.fbin");
+        lodestone::prepare_for_metric(a.metric, base);
+        return base;
+    };
     const FilterIndex attrs = load_attributes(a);
     if (attrs.size() != n) throw std::runtime_error("attributes and base differ in size");
 
@@ -366,7 +371,7 @@ int run_search(const Args& a) {
         } else {
             const auto t0 = Clock::now();
             ours.emplace(dim, a.metric, lodestone::HnswParams{a.m, a.ef_construction, a.seed}, n);
-            ours->add_all(base_raw, a.build_threads);
+            ours->add_all(lodestone::read_fbin(a.data / "base.fbin"), a.build_threads);
             std::fprintf(stderr, "lodestone build %.1f s\n", seconds_since(t0));
             ours->save(p);
         }
@@ -378,7 +383,7 @@ int run_search(const Args& a) {
             theirs->load(p, n);
         } else {
             const auto t0 = Clock::now();
-            theirs->add_all(base.data.data(), n, a.build_threads);
+            theirs->add_all(prepared_base().data.data(), n, a.build_threads);
             std::fprintf(stderr, "hnswlib build %.1f s\n", seconds_since(t0));
             theirs->save(p);
         }
@@ -397,7 +402,7 @@ int run_search(const Args& a) {
             it->second.load(p);
         } else {
             const auto t0 = Clock::now();
-            it->second.add_all(base.data.data(), n, a.build_threads);
+            it->second.add_all(prepared_base().data.data(), n, a.build_threads);
             std::fprintf(stderr, "%s build %.1f s\n", mth.c_str(), seconds_since(t0));
             it->second.save(p);
         }
@@ -409,6 +414,14 @@ int run_search(const Args& a) {
         }
     }
 #endif
+
+    // Results are scored by their own distance to the query, read from
+    // Lodestone's index (the same bits as the prepared base) when it is loaded.
+    std::optional<Matrix<float>> scoring;
+    if (!ours) scoring.emplace(prepared_base());
+    const auto stored = [&](std::uint32_t id) {
+        return ours ? ours->vector(id).data() : scoring->row(id).data();
+    };
 
     // Lines of the chosen split, grouped by level.
     std::map<double, std::vector<std::size_t>> by_level;
@@ -635,7 +648,7 @@ int run_search(const Args& a) {
                 for (std::size_t x = 0; x < got[j]; ++x) {
                     const std::uint32_t id = ids[j * a.k + x];
                     if (!allow[j]->test(id)) continue;
-                    hits[j] += lodestone::distance(a.metric, q.data(), base.row(id).data(), dim) <= kth ? 1 : 0;
+                    hits[j] += lodestone::distance(a.metric, q.data(), stored(static_cast<std::uint32_t>(id)), dim) <= kth ? 1 : 0;
                 }
                 total_hits += hits[j];
             }
