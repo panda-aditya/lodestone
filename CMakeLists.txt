@@ -96,8 +96,11 @@ target_compile_definitions(lodestone_core PRIVATE
     LODESTONE_SANITIZER_NAME="${LODESTONE_SANITIZER}"
 )
 
-find_package(Threads REQUIRED)
-target_link_libraries(lodestone_core PUBLIC Threads::Threads)
+# The WebAssembly build (site/wasm) is single-threaded and has no threads library.
+if(NOT EMSCRIPTEN)
+    find_package(Threads REQUIRED)
+    target_link_libraries(lodestone_core PUBLIC Threads::Threads)
+endif()
 
 option(LODESTONE_BUILD_APPS "Build the command-line tools" ON)
 if(LODESTONE_BUILD_APPS)
