@@ -21,6 +21,7 @@ Phases 1 to 5 of 8 are complete. Phase 1 covers the build, CI, distance kernels,
 | `lodestone_bench_hnsw` | Builds Lodestone's and hnswlib's indexes from the same data and times single-threaded search with their passes interleaved; recall@10 scored from the ids each returns |
 | `scripts/hnsw_repro.sh`, `lodestone.hnsw_repro` | Run the pre-registered comparison with hnswlib, log outside CPU load, record every point in the registry and compute the verdict |
 | `FilterIndex`, filtered `HnswIndex::search` | Labels and one integer attribute per vector; a query filter of any-of labels, all-of labels and a range, combined with AND. The planner counts the passing vectors exactly and probes the pass rate around the node where the query's descent reaches level 0, then scans the passing vectors, walks the graph as hnswlib does, or walks it expanding through neighbours of neighbours that fail the filter (after ACORN-1) |
+| `Collection` | Records with ids, vectors, labels and a value that can be added, replaced, removed and searched at the same time. Every change goes to a write-ahead log before it is acknowledged; reopening after a crash rebuilds the same state, byte for byte ([`docs/SERVICE.md`](docs/SERVICE.md)) |
 | `lodestone.filter_workloads`, `lodestone.yfcc` | Seeded synthetic filter workloads on SIFT and GloVe (random, positively and negatively correlated), and the 1M YFCC subset with its real tags |
 | `lodestone_bench_filter`, `scripts/filter_sweep.sh`, `lodestone.filter_eval`, `lodestone.filter_replay` | Filtered ground truth, the interleaved sweep against hnswlib's filter callback and the ACORN authors' code, calibration of the planner's parameters, and the verdict |
 | `lodestone` Python module | pybind11 bindings to exact search, `HnswIndex`, `FilterIndex` and product quantization, taking NumPy arrays ([`docs/PYTHON.md`](docs/PYTHON.md)) |
@@ -106,6 +107,12 @@ The tests compare every kernel with the scalar one bit for bit, on every tail le
 
 `exact_knn` keeps each query's k best in a max-heap ordered by (distance, id) and splits the queries across threads in contiguous blocks, each writing only its own part of the output. Recall is scored against it exactly: a returned neighbour counts if its distance is at most the k-th exact distance, a comparison with no tolerance because every kernel returns the same bits ([`docs/BENCHMARKING.md`](docs/BENCHMARKING.md)).
 
+### Collections
+
+`Collection` wraps the graph for use as a store. One writer changes it while any number of searches run without waiting: links are single words published with release order, a new node is linked before it becomes visible, and a freed slot is reused only after every search that could still be on it has finished. Removed records are hidden at once and stay in the graph for routing until a compaction links their neighbours to one another.
+
+Changes are logged and forced to disk before they are applied. Applying one depends only on the state before it, so replaying the log rebuilds the same graph, and the tests check recovery by comparing a hash of the whole state: after a log cut at many positions, after flipped bits, and after 40 kills with `SIGKILL` in the middle of writing. The design, file formats and limits are in [`docs/SERVICE.md`](docs/SERVICE.md).
+
 ## Build
 
 Requires a C++20 compiler and CMake 3.20 or later. Configuring downloads GoogleTest, so the first configure needs network access.
@@ -158,6 +165,7 @@ The files come from the ANN-benchmarks project. ann-benchmarks.com serves them s
 - The filtered-search planner is slower than hnswlib's filter callback at 15 of the 107 settings where hnswlib reaches recall 0.95 (Phase 3's criterion 2), by up to a third. It chooses between its two walks from a pass rate sampled around one node near the query and from thresholds fitted per dataset, and on filters that pass 10–20% of vectors it often picks the slower one.
 - Filtered-search QPS excludes the time to build each query's allow set, for every method. It is reported separately: 40–457 µs per query on SIFT and 0.18–3.4 ms on YFCC in the second test run, where it exceeds planner v2's search time in every bucket.
 - The outside-load check sees only Windows processes. A disturbance inside WSL is not caught; one YFCC bucket was affected this way and is marked in its results.
+- A collection has a fixed capacity and one writer at a time, and a compaction runs inside the write that triggers it. Recovery is tested by killing the process, not by cutting the power.
 - One machine for every measurement; results are not claimed to carry over to other hardware.
 - The distance kernels are float32 only; YFCC's uint8 vectors are converted to float32 before indexing.
 - The BEIR datasets carry no metadata suited to filters, so the end-to-end filter results use random ones. Those are the easy case; filters correlated with the query are measured only on the engine benchmarks.
