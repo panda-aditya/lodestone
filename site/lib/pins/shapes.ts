@@ -154,7 +154,7 @@ export function paperShape(map: Pick<PaperMap, "paper">, field: PaperField, regi
     color,
     solid: true,
     labels: regions.map((r) => ({ text: r.name, // on a phone, kept clear of the right edge
-      i: Math.min(r.i, narrow ? 96 : MAP_COLS) / step, j: r.j / step, minor: true })),
+      i: Math.min(r.i, narrow ? 96 : MAP_COLS) / step, j: r.j / step, y: 2 / step, minor: true })),
     light: narrow ? 3 : 5,
     view: { azimuth: narrow ? -0.62 : -0.3, elevation: narrow ? 0.85 : 0.7, turn: 1.1, height: PAPER_PEAK / step, lookY: 0.1, fit: 0.96 },
     read: (i, j) => field.read(paperAt(i, j)),
@@ -189,9 +189,10 @@ export function outcome(c: Cell): Outcome {
 /**
  * One block per setting: the kinds of filter across, SIFT then GloVe, and the share of vectors passing from 50% at
  * the front to 0.1% at the back. Height is the ratio of the two speeds on a log scale, whichever is the faster. A
- * setting where hnswlib never reaches the recall has no ratio: it is in the accent, at full height.
+ * setting where hnswlib never reaches the recall has no ratio: it is in the accent, at full height. Without the room
+ * for a label under every column, only the groups are named (`compact`), or only the datasets (`narrow`).
  */
-export function filterShape(all: Cell[], narrow = false): PinShape {
+export function filterShape(all: Cell[], narrow = false, compact = narrow): PinShape {
   const cells = all.filter((c) => DATASETS.includes(c.dataset));
   const levels = [...new Set(cells.map((c) => c.level))].sort((a, b) => a - b); // the most selective at the back
   const kinds = DATASETS.flatMap((d, k) => [...(k ? [null] : []), ...WORKLOADS.map((w) => ({ d, w }))]);
@@ -223,14 +224,20 @@ export function filterShape(all: Cell[], narrow = false): PinShape {
     }),
   );
   const mid = (k: number) => k * pitch + (BLOCK - 1) / 2;
-  const labels: PinLabel[] = DATASETS.map((d, k) => ({ text: datasetName(d), i: mid(k * (WORKLOADS.length + 1) + 3), j: rows + (narrow ? 2 : 5.4), y: 0.05 }));
+  const starts = [0, WORKLOADS.length + 1];
+  const labels: PinLabel[] = DATASETS.map((d, k) => ({
+    text: datasetName(d),
+    i: mid(starts[k] + (narrow ? 1 : 3)),
+    j: rows + (narrow ? 2 : compact ? 4 : 5.4),
+    y: 0.05,
+  }));
   if (!narrow)
-    for (const k of [0, WORKLOADS.length + 1])
-      labels.push(
-        { text: "LABELS", i: mid(k + 1), j: rows + 3.7, y: 0.05, minor: true },
-        { text: "RANGES", i: mid(k + 4), j: rows + 3.7, y: 0.05, minor: true },
-      );
-  if (!narrow)
+    for (const k of starts) {
+      const j = rows + (compact ? 1.4 : 3.7);
+      labels.push({ text: "LABELS", i: mid(k + 1), j, y: 0.05, minor: true }, { text: "RANGES", i: mid(k + 4), j, y: 0.05, minor: true });
+      if (compact) labels.push({ text: "BOTH", i: mid(k + 6), j, y: 0.05, minor: true });
+    }
+  if (!compact)
     kinds.forEach((k, x) => k && labels.push({ text: SHORT[k.w], i: mid(x), j: rows + 0.8 + (x % 2) * 1.2, y: 0.05, minor: true }));
   levels.forEach((l, y) => (narrow ? y % 4 === 0 : y % 2 === 0) && labels.push({ text: share(l), i: -2.2, j: mid(y), y: 0.05, minor: true }));
   return {

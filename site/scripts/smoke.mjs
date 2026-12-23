@@ -72,14 +72,44 @@ try {
   await page.locator("#filters .tip").first().waitFor();
   await page.locator("#filters").getByRole("button", { name: "GloVe-100" }).click();
   if (await page.locator("#filters svg").first().isVisible()) fail("the first dataset is still shown");
+  await page.close(); // it would go on drawing beside the pages below
 
-  // no sideways scrolling on a phone
-  await page.setViewportSize({ width: 375, height: 812 });
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  if (wide > 0) fail(`the page is ${wide}px too wide at 375px`);
+  // PC, tablet and phone: no sideways scrolling, and no label of a 3D figure cut off or on top of another
+  await Promise.all(
+    Object.entries({ PC: [1440, 900], "tablet, landscape": [1024, 768], "tablet, portrait": [768, 1024], phone: [375, 812] }).map(
+      async ([device, [width, height]]) => {
+        const touch = width < 1100;
+        const context = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch });
+        const p = await context.newPage();
+        p.on("pageerror", (e) => errors.push(`${device}: ${e.message}`));
+        await p.goto(`http://127.0.0.1:${port}/`);
+        const wide = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        if (wide > 0) fail(`${device}: the page is ${wide}px too wide`);
+        for (const id of ["papers-field", "filter-field"]) {
+          const figure = p.getByTestId(id);
+          await figure.locator("canvas").first().waitFor();
+          if (!(await figure.locator("canvas.pin-canvas").count())) continue; // no WebGL: drawn flat, without labels
+          await figure.scrollIntoViewIfNeeded();
+          await figure.locator(".pin-label.on").first().waitFor();
+          await p.waitForTimeout(1500);
+          const bad = await figure.evaluate((f) => {
+            const frame = f.querySelector(".pin-labels").getBoundingClientRect();
+            const all = [...f.querySelectorAll(".pin-label.on span")].map((e) => ({ text: e.textContent, r: e.getBoundingClientRect() }));
+            const cut = all.filter(({ r }) => r.left < frame.left || r.right > frame.right || r.top < frame.top || r.bottom > frame.bottom);
+            // a label's box has 5px of padding at each side, which may touch its neighbour's
+            const over = (a, b) => a.left + 5 < b.right - 5 && b.left + 5 < a.right - 5 && a.top + 3 < b.bottom - 3 && b.top + 3 < a.bottom - 3;
+            const pairs = all.flatMap((a, k) => all.slice(k + 1).filter((b) => over(a.r, b.r)).map((b) => `"${a.text}" and "${b.text}" overlap`));
+            return [...cut.map((c) => `"${c.text}" is cut off`), ...pairs];
+          });
+          if (bad.length) fail(`${device}, ${id}: ${bad.join("; ")}`);
+        }
+        await context.close();
+      },
+    ),
+  );
 
   if (errors.length) fail(`errors on the page:\n${errors.join("\n")}`);
-  console.log(`smoke: index ${expected.checksum} loaded, filtered search matches the native engine, ${picked}, charts and phone width fine`);
+  console.log(`smoke: index ${expected.checksum} loaded, filtered search matches the native engine, ${picked}, charts fine, and the page fits PC, tablet and phone`);
 } finally {
   await browser.close();
   server.close();

@@ -24,7 +24,7 @@ export function Mark() {
 export function SiteHeader({ sections }: { sections: Section[] }) {
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-canvas/85 backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-[var(--pad)] py-3">
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:gap-x-6 px-[var(--pad)] py-3">
         <div className="flex items-center gap-3">
           <a href={SITE_URL} className="flex min-h-11 items-center gap-3 no-underline" aria-label="Aditya Panda, home">
             <Mark />
@@ -41,7 +41,7 @@ export function SiteHeader({ sections }: { sections: Section[] }) {
         </nav>
         <a
           href={REPO_URL}
-          className="pill min-h-11 px-4 text-ink"
+          className="pill min-h-11 px-3 text-ink sm:px-4"
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Lodestone on GitHub (opens in a new tab)"
