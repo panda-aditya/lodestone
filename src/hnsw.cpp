@@ -321,6 +321,149 @@ struct HnswIndex::Impl {
         return top;
     }
 
+    // The exact answer among the ids in `allow`: every passing vector is
+    // compared, and a max-heap keeps the k closest by (distance, id), so the
+    // result is the same as exact search over the passing subset.
+    std::vector<Neighbor> exact_scan(const float* q, std::size_t k, const AllowSet& allow,
+                                     FilterSearchStats& st) const {
+        std::vector<Neighbor> top;
+        top.reserve(k + 1);
+        allow.for_each([&](std::uint32_t id) {
+            const Neighbor nb{dist(q, vec(id)), id};
+            ++st.distances;
+            if (top.size() < k) {
+                top.push_back(nb);
+                std::push_heap(top.begin(), top.end());
+            } else if (nb < top.front()) {
+                std::pop_heap(top.begin(), top.end());
+                top.back() = nb;
+                std::push_heap(top.begin(), top.end());
+            }
+        });
+        return top;
+    }
+
+    // Filtered best-first search of level 0 (docs/FILTERED_SEARCH.md 4.4),
+    // in the manner of ACORN-1. Only nodes in `allow` have their distances
+    // computed or enter the queues. Expanding a node takes its passing
+    // neighbours; with expansion 2, while fewer than `mf` have been found, it
+    // also looks through its failing neighbours to their passing neighbours, so
+    // the search can cross regions where little passes. `ep` may fail the
+    // filter: it then only serves as the first node to expand. If the search
+    // ends with fewer than min(ef, passing) results, it restarts once from up
+    // to ef passing ids drawn with the index's seed, so the result stays
+    // deterministic.
+    std::vector<Neighbor> search_filtered(std::uint32_t ep, float ep_d, const float* q, std::size_t ef,
+                                          const AllowSet& allow, std::size_t mf, int expansion,
+                                          FilterSearchStats& st) const {
+        const VisitedLease seen(visited, capacity);
+        std::vector<Neighbor> top;
+        std::vector<Neighbor> candidates;
+        top.reserve(ef + 1);
+        candidates.reserve(ef + 1);
+        std::vector<std::uint32_t> next;
+        std::vector<std::uint32_t> failing;
+        next.reserve(mf);
+        failing.reserve(m0);
+        float bound = std::numeric_limits<float>::infinity();
+
+        auto push_candidate = [&](const Neighbor& nb) {
+            candidates.push_back(nb);
+            std::push_heap(candidates.begin(), candidates.end(), CloserFirst{});
+        };
+        // Scores a passing, newly seen node and keeps it if it is among the ef closest.
+        auto offer = [&](std::uint32_t id) {
+            const float d = dist(q, vec(id));
+            ++st.distances;
+            if (top.size() < ef || d < bound) {
+                const Neighbor nb{d, id};
+                push_candidate(nb);
+                top.push_back(nb);
+                std::push_heap(top.begin(), top.end());
+                if (top.size() > ef) {
+                    std::pop_heap(top.begin(), top.end());
+                    top.pop_back();
+                }
+                bound = top.front().distance;
+            }
+        };
+        // Records a passing neighbour; true once mf of them have been found.
+        auto take = [&](std::uint32_t id, std::size_t& found) {
+            ++found;
+            if (!seen->test_and_mark(id)) next.push_back(id);
+            return found >= mf;
+        };
+
+        seen->test_and_mark(ep);
+        if (allow.test(ep)) {
+            ++st.distances;  // ep_d was computed on the way down; count it once here
+            const Neighbor nb{ep_d, ep};
+            push_candidate(nb);
+            top.push_back(nb);
+            bound = ep_d;
+        } else {
+            push_candidate(Neighbor{ep_d, ep});
+        }
+
+        auto run = [&] {
+            while (!candidates.empty()) {
+                const Neighbor c = candidates.front();
+                if (c.distance > bound && top.size() >= ef) break;
+                std::pop_heap(candidates.begin(), candidates.end(), CloserFirst{});
+                candidates.pop_back();
+                ++st.expanded;
+
+                next.clear();
+                failing.clear();
+                std::size_t found = 0;
+                const std::uint32_t* l = links_ptr(c.id, 0);
+                const std::uint32_t n = l[0];
+                bool full = false;
+                for (std::uint32_t j = 1; j <= n && !full; ++j) {
+                    const std::uint32_t id = l[j];
+                    if (allow.test(id)) {
+                        full = take(id, found);
+                    } else if (expansion >= 2) {
+                        failing.push_back(id);
+                    }
+                }
+                for (std::size_t f = 0; f < failing.size() && !full; ++f) {
+                    const std::uint32_t* l2 = links_ptr(failing[f], 0);
+                    const std::uint32_t n2 = l2[0];
+                    for (std::uint32_t j = 1; j <= n2 && !full; ++j) {
+                        if (allow.test(l2[j])) full = take(l2[j], found);
+                    }
+                }
+                for (std::size_t j = 0; j < next.size(); ++j) {
+                    if (j + 1 < next.size()) LODESTONE_PREFETCH(vec(next[j + 1]));
+                    offer(next[j]);
+                }
+            }
+        };
+        run();
+
+        const std::size_t wanted = std::min(ef, allow.count());
+        if (top.size() < wanted) {
+            ++st.reseeds;
+            // Expand again from everything kept so far, plus new seeds: each
+            // is the first passing id at or after a position drawn from the
+            // index's seed.
+            candidates.clear();
+            for (const Neighbor& nb : top) push_candidate(nb);
+            std::size_t added = 0;
+            for (std::uint64_t draw = 0; draw < 4 * ef && added < ef; ++draw) {
+                const std::uint64_t r = mix64(params.seed + kGolden * (draw + 1) + 0x5EED);
+                const std::size_t id = allow.next_from(static_cast<std::size_t>(r % allow.size()));
+                if (id >= allow.size()) break;
+                if (seen->test_and_mark(static_cast<std::uint32_t>(id))) continue;
+                offer(static_cast<std::uint32_t>(id));
+                ++added;
+            }
+            run();
+        }
+        return top;
+    }
+
     // The paper's neighbour-selection heuristic (hnswlib's
     // getNeighborsByHeuristic2). `sorted` is ordered closest first. A candidate
     // is kept only if it is closer to the base point than to every candidate
@@ -521,6 +664,52 @@ std::vector<Neighbor> HnswIndex::search(std::span<const float> query, std::size_
     std::sort(found.begin(), found.end());
     if (found.size() > k) found.resize(k);
     return found;
+}
+
+std::vector<Neighbor> HnswIndex::search(std::span<const float> query, std::size_t k, std::size_t ef,
+                                        const AllowSet& allow, const FilterSearchParams& params,
+                                        FilterSearchStats* stats) const {
+    const Impl& d = *impl_;
+    if (query.size() != d.dim) throw std::invalid_argument("HNSW search: wrong dimension");
+    if (allow.size() != d.count) throw std::invalid_argument("HNSW search: allow set size differs from the index size");
+    if (params.expansion != 1 && params.expansion != 2) throw std::invalid_argument("HNSW search: expansion must be 1 or 2");
+    FilterSearchStats local;
+    FilterSearchStats& st = stats != nullptr ? *stats : local;
+    st = FilterSearchStats{};
+    st.passing = allow.count();
+    if (d.count == 0 || k == 0 || st.passing == 0) return {};
+
+    const float* q = query.data();
+    std::vector<float> unit;
+    if (d.metric == Metric::Cosine) {
+        unit.assign(query.begin(), query.end());
+        normalize(unit.data(), d.dim);
+        q = unit.data();
+    }
+
+    std::vector<Neighbor> found;
+    if (st.passing <= params.exact_threshold) {
+        st.exact = true;
+        found = d.exact_scan(q, k, allow, st);
+    } else {
+        std::uint32_t cur = d.entry;
+        float cur_d = d.dist(q, d.vec(cur));
+        for (int lc = d.max_level; lc > 0; --lc) d.greedy<false>(q, cur, cur_d, lc);
+        const std::size_t mf = params.max_neighbors != 0 ? params.max_neighbors : std::size_t{d.m0};
+        found = d.search_filtered(cur, cur_d, q, std::max(ef, k), allow, mf, params.expansion, st);
+    }
+    std::sort(found.begin(), found.end());
+    if (found.size() > k) found.resize(k);
+    return found;
+}
+
+std::vector<Neighbor> HnswIndex::search(std::span<const float> query, std::size_t k, std::size_t ef,
+                                        const Filter& filter, const FilterIndex& attributes,
+                                        const FilterSearchParams& params, FilterSearchStats* stats) const {
+    if (attributes.size() != impl_->count) {
+        throw std::invalid_argument("HNSW search: the filter index describes a different number of vectors");
+    }
+    return search(query, k, ef, attributes.allow(filter), params, stats);
 }
 
 // Format version 1, all little-endian (D-038):

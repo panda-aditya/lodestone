@@ -69,6 +69,7 @@ add_library(lodestone_core
     src/distance.cpp
     src/distance_scalar.cpp
     src/exact_search.cpp
+    src/filter.cpp
     src/hnsw.cpp
 )
 target_include_directories(lodestone_core PUBLIC include)
@@ -120,6 +121,10 @@ if(LODESTONE_BUILD_BENCH)
     target_link_libraries(lodestone_bench_hnsw PRIVATE lodestone_core)
     # SYSTEM: our warning flags (and -Werror) are not applied to hnswlib's headers.
     target_include_directories(lodestone_bench_hnsw SYSTEM PRIVATE ${hnswlib_SOURCE_DIR})
+    # The filtered-search benchmark (docs/FILTERED_SEARCH.md section 5).
+    add_executable(lodestone_bench_filter bench/bench_filter.cpp bench/hnswlib_adapter.cpp)
+    target_link_libraries(lodestone_bench_filter PRIVATE lodestone_core)
+    target_include_directories(lodestone_bench_filter SYSTEM PRIVATE ${hnswlib_SOURCE_DIR})
     if(MSVC)
         set_source_files_properties(bench/hnswlib_adapter.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX512")
     else()
@@ -127,6 +132,22 @@ if(LODESTONE_BUILD_BENCH)
         # default floating-point contraction.
         set_source_files_properties(bench/hnswlib_adapter.cpp PROPERTIES
             COMPILE_OPTIONS "-march=native;-ffp-contract=fast")
+    endif()
+
+    # The ACORN authors' FAISS fork (D-045), built separately from a pinned
+    # commit: see docs/FILTERED_SEARCH.md. Off unless its directory is given,
+    # so CI and the library never depend on FAISS, BLAS or OpenMP.
+    set(LODESTONE_ACORN_DIR "" CACHE PATH "Checkout of stanford-futuredata/ACORN, built in its build/ directory")
+    if(LODESTONE_ACORN_DIR)
+        find_package(OpenMP REQUIRED)
+        # The fork built with FAISS_OPT_LEVEL=avx2, its fastest level, as
+        # docs/FILTERED_SEARCH.md describes.
+        find_library(LODESTONE_FAISS_LIB faiss_avx2 PATHS "${LODESTONE_ACORN_DIR}/build/faiss" NO_DEFAULT_PATH REQUIRED)
+        target_sources(lodestone_bench_filter PRIVATE bench/faiss_adapter.cpp)
+        target_compile_definitions(lodestone_bench_filter PRIVATE LODESTONE_WITH_FAISS)
+        target_include_directories(lodestone_bench_filter SYSTEM PRIVATE "${LODESTONE_ACORN_DIR}")
+        target_link_libraries(lodestone_bench_filter PRIVATE "${LODESTONE_FAISS_LIB}" OpenMP::OpenMP_CXX)
+        set_target_properties(lodestone_bench_filter PROPERTIES BUILD_RPATH "${LODESTONE_ACORN_DIR}/build/faiss")
     endif()
 endif()
 

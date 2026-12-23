@@ -8,6 +8,8 @@ This note is Phase 3's first step, written before any filtered-search code (PLAN
 
 The protocol in section 5 is fixed before tuning (house style: pre-declared evaluation). Changing it after a result is seen needs a new entry in `docs/DECISIONS.md` that points back here.
 
+The test results, judged against section 5.7, are in [`results/filtered/`](../results/filtered/README.md).
+
 ## 1. The problem
 
 A filtered query asks for the k nearest vectors among those that satisfy a predicate. Lodestone's predicate (D-009, extended by D-047) is:
@@ -186,13 +188,14 @@ Cluster sizes vary, so the selectivity of each `label-pos` and `label-neg` query
 - **SIFT and GloVe.** The first 1,000 of the 10,000 test queries form the *calibration* set; the other 9,000 form the *test* set. Each query gets one predicate per workload and level, drawn with a seed.
 - **YFCC.** The calibration set is 5,000 public queries chosen with a seed; the rest are the test set.
 - **Rule.** Tuning, including the choice of T, the expansion depth and any optimisation decision, uses calibration queries only. Test queries are run once per final configuration.
+- **Sample (D-048).** Each cell uses at most 1,000 queries of its split: the lines with the smallest values of a fixed hash of the line number. For YFCC a cell is a selectivity bucket.
 
 ### 5.5 Ground truth and metrics
 
 - **Ground truth.** Exact filtered top-10 from Lodestone's exact scan over the passing ids, scored with tie-aware recall (D-035). A query with c < 10 passing vectors is scored against its c true neighbours.
 - **Speed.** Single-threaded QPS on a pinned core, with a warm-up followed by the median of 5 passes. The methods are interleaved and the outside load is logged and checked (D-043).
 - **What is timed.** Each query's allow set is built once, before timing, and every method searches with the same set. hnswlib's callback reads it too. QPS therefore measures search alone. The time to build the allow sets is measured separately for each level and reported as `allow_us`, the mean microseconds per query. The README's headline also gives Lodestone's end-to-end QPS with that time added back.
-- **Time cap.** A method stops climbing the ef grid once one pass over the queries takes longer than 60 s. Its curve is reported up to that point, and the cap is named wherever a curve ends because of it.
+- **Time cap.** A method stops climbing the ef grid once one pass over the queries takes longer than 60 s. Its curve is reported up to that point, and the cap is named wherever a curve ends because of it. When the warm-up pass itself is over the cap, that pass is the point's only measurement and is reported with `passes: 1` (D-048).
 - **Exact scan.** The exact scan does not depend on ef, so it is timed once per level.
 - **Curves.** Each method's (recall, QPS) points are reduced to a Pareto front for every dataset, workload and level.
 - **Reported per level:**
@@ -209,7 +212,11 @@ All graphs use M = 32 and efConstruction = 200, built with 8 threads; the reason
 - **Post-filter with over-fetch:** Lodestone's unfiltered search for k' = ⌈2k/s⌉ neighbours, capped at the ef grid, then filtered. This baseline stands for the classic approach.
 - **hnswlib v0.8.0 with its filter callback,** over the same allow set. This is "stock HNSW". It is compiled into the same program as in D-040.
 - **ACORN reference (D-045):** ACORN-γ at the paper's SIFT setting (γ = 12, M_β = 64, M = 32), and ACORN-1 (γ = 1). Their search parameter is swept over the same ef grid.
-- **FAISS HNSW with an `IDSelector`:** the FAISS HNSW curve that D-040 moved to this phase. It comes from the FAISS copy inside the ACORN repository (D-045). That copy is older than the current FAISS release, and the report labels it with its version.
+- **FAISS HNSW with an `IDSelector`:** dropped (D-050). The FAISS copy inside the ACORN repository builds a much weaker HNSW graph than FAISS as released, so it is not a fair stand-in.
+- **ACORN below 1/γ (D-049):** ACORN-γ and ACORN-1 are reported as the authors' code runs them. Below a selectivity of 1/γ the paper's system would pre-filter instead, which is the exact scan the report already shows.
+- **Build of the fork:** commit `c259f11` of `stanford-futuredata/ACORN`, built with `FAISS_OPT_LEVEL=avx2` against Ubuntu's OpenBLAS. The fork reads ef from the index, not from search parameters, so the benchmark sets it there.
+
+**Test-sweep scope (D-052).** On test queries, a method stops climbing the ef grid at its first point with recall@10 ≥ 0.99, and the planner stops once every query went to the exact scan. On SIFT and GloVe, the planner and hnswlib run at every level of every workload, interleaved in one process; the exact scan, both traversals, post-filtering, ACORN-γ and ACORN-1 run at levels 0.1, 0.01 and 0.001 of every workload, in a second process over the same graph. On YFCC every method runs at every bucket. Calibration runs without the 0.99 stop.
 
 **Calibrating T.** T is chosen per dataset from calibration queries only, as follows.
 

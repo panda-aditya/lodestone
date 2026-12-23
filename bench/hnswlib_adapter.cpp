@@ -59,6 +59,37 @@ std::size_t HnswlibIndex::search(const float* query, std::size_t k, std::uint32_
     return n;
 }
 
+namespace {
+// hnswlib asks its filter functor about labels; ours are the row ids.
+class AllowFilter final : public hnswlib::BaseFilterFunctor {
+public:
+    explicit AllowFilter(const lodestone::AllowSet& allow) : allow_(allow) {}
+    bool operator()(hnswlib::labeltype id) override { return allow_.test(static_cast<std::uint32_t>(id)); }
+
+private:
+    const lodestone::AllowSet& allow_;
+};
+}  // namespace
+
+std::size_t HnswlibIndex::search_filtered(const float* query, std::size_t k, const lodestone::AllowSet& allow,
+                                          std::uint32_t* ids) const {
+    AllowFilter filter(allow);
+    auto result = impl_->index->searchKnn(query, k, &filter);
+    const std::size_t n = result.size();
+    for (std::size_t i = n; i-- > 0;) {
+        ids[i] = static_cast<std::uint32_t>(result.top().second);
+        result.pop();
+    }
+    return n;
+}
+
+void HnswlibIndex::save(const std::filesystem::path& path) const { impl_->index->saveIndex(path.string()); }
+
+void HnswlibIndex::load(const std::filesystem::path& path, std::size_t capacity) {
+    impl_->index = std::make_unique<hnswlib::HierarchicalNSW<float>>(impl_->space.get(), path.string(), false,
+                                                                     capacity);
+}
+
 std::size_t HnswlibIndex::memory_bytes() const {
     const auto& h = *impl_->index;
     std::size_t bytes = h.max_elements_ * h.size_data_per_element_;

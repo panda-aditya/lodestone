@@ -331,3 +331,41 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
   - A separate file keeps the graph's bytes, and its pinned hash, independent of the attributes, and lets attributes change without rebuilding the graph.
   - `.spmat` is the format YFCC's metadata ships in.
   - `int64` holds dates and ranks exactly, where floats wouldn't.
+
+### D-048: A sample of queries per cell, and one pass for very slow points
+- **Date:** 2026-12-16
+- **Question:** The test split has 9,000 queries per SIFT and GloVe cell and about 94,000 YFCC queries. hnswlib's filter callback and post-filtering run at tens of queries per second at the lowest selectivities. At those rates the test sweep, with a warm-up and five timed passes per point, would take days. How is it bounded?
+- **Answer:** Two changes to `docs/FILTERED_SEARCH.md` section 5, made after the YFCC subset was built and before any calibration or test measurement:
+  1. **Sample.** Each cell (dataset, workload, level; for YFCC, each selectivity bucket) uses at most 1,000 queries of its split. When a cell has more, the 1,000 are the lines with the smallest values of a fixed hash of the line number, so every method and every run sees the same queries. The calibration cells of SIFT and GloVe already have 1,000 and are unchanged.
+  2. **One pass.** When a point's warm-up pass already takes longer than the 60 s cap, that pass is the point's measurement: it is reported with `passes: 1` and the method climbs no further. Every other point keeps the median of 5 timed passes.
+- **Reason:** 1,000 queries give recall@10 to within about ±0.3 percentage points (one standard error), which is enough for a 0.95 bar. A point that already takes over a minute per pass is far from every other method's speed, so repeating it to tighten its median does not change any comparison. The sample is chosen by a rule fixed before any result exists, so it cannot be picked to favour a method.
+
+### D-049: ACORN-γ is reported as built, below its design selectivity too
+- **Date:** 2026-12-16
+- **Question:** ACORN-γ with γ = 12 is designed for predicates that pass at least 1/γ ≈ 8% of vectors; the paper pre-filters below that. On the 100k smoke set at selectivity 0.001 it reached recall 0.08 at every ef. Should the benchmark add the paper's pre-filter fallback to ACORN?
+- **Answer:** No. ACORN-γ and ACORN-1 are measured as the authors' code runs them, with the settings fixed in section 5.6. The report states where each level sits relative to 1/γ, and says that below it the paper's system would pre-filter, which is the exact scan whose curve the report already shows.
+- **Reason:** Adding the fallback would mean writing part of ACORN's system ourselves and choosing its threshold, which the paper leaves to the user. Reporting the raw curve next to the exact scan shows the same thing without putting code of ours under ACORN's name.
+
+### D-050: FAISS HNSW from the ACORN fork is dropped
+- **Date:** 2026-12-16
+- **Question:** D-045 took the FAISS HNSW curve from the FAISS copy inside the ACORN fork. Is that copy a fair stand-in for FAISS?
+- **Answer:** No, and the curve is dropped. Built outside the benchmark on the 100k SIFT smoke set (M 32, efConstruction 200), with no filter, the fork's `IndexHNSWFlat` reached recall@10 of 0.45, 0.72 and 0.91 at ef 16, 64 and 256, with 1 or 8 build threads alike. On the same data hnswlib reached 0.95 at ef 16, and Lodestone 0.92. The fork changes FAISS's HNSW code (for example, it limits how many neighbours greedy search visits during construction), so its HNSW is not FAISS as released. hnswlib remains the stock-HNSW baseline (D-040). A curve from a released FAISS would need a separate build, which is left out of Phase 3.
+- **Reason:** A baseline that is much weaker than the library it is named after would flatter Lodestone. Reporting the check and dropping the curve is more honest than showing it.
+
+### D-051: The planner thresholds, fitted on calibration queries
+- **Date:** 2026-12-18
+- **Question:** What threshold T does the rule in `docs/FILTERED_SEARCH.md` section 5.6 give each dataset?
+- **Answer:** Fitted by `python -m lodestone.filter_eval calibrate` on the calibration run `results/filtered/calib` (registered as study `filter-calib`, 2,227 points) and now frozen:
+  - **SIFT-1M:** T = 50,007, so the exact scan answers any query that at most about 5% of vectors pass.
+  - **GloVe-100:** T = 25,577, about 2.2%.
+  - **YFCC 1M subset:** T = 10,002, about 1%.
+- **Reason:** These are the rule's output, unchanged. On SIFT the threshold is set by a constraint rather than by speed: at `range-neg` levels 0.01, 0.02 and 0.05, the expansion-2 traversal never reaches recall 0.95 (its best is 0.927, 0.922 and 0.942 at ef 4096), so every candidate below 50,000 is ruled out. A smaller T would have been faster elsewhere: at `label-rand` 0.05, for example, the traversal reaches 0.95 at about 2,580 queries per second against the exact scan's 310. A single count threshold cannot tell a negatively correlated range from a random one; the README's Limits section will say so. Per-cell numbers are in `results/filtered/calib/calibration.json`.
+
+### D-052: The test sweep stops at recall 0.99 and runs the ablations at three levels
+- **Date:** 2026-12-18
+- **Question:** The calibration run took 13.7 hours for two methods. A timing pilot on calibration queries (study `filter-pilot`, 275 points: SIFT `label-rand` at levels 0.5, 0.01 and 0.001, every remaining method) took 2.1 hours. At those rates the test sweep as section 5.6 lists it, eight methods at every level of every workload, would need well over 60 hours of an idle laptop. How is it bounded, before any test query is measured?
+- **Answer:** Three changes to section 5.6, made after calibration and the pilot and before any test measurement:
+  1. **Stop at 0.99.** A method stops climbing the ef grid at the first point with recall@10 ≥ 0.99. The planner also stops once every query went to the exact scan, since ef then changes nothing.
+  2. **Ablations at three levels.** On SIFT and GloVe, the planner and hnswlib, which the criteria compare, run at every level of every workload. The other methods (exact scan, traversal at expansion 1 and 2, post-filtering, ACORN-γ, ACORN-1) run at levels 0.1, 0.01 and 0.001 of every workload. On YFCC every method runs at every bucket.
+  3. **Two processes per workload.** The planner and hnswlib are interleaved in one process, as D-043 requires for the pair that is compared; the ablations run in a second process over the same graph.
+- **Reason:** No reported number needs a point past the first one at 0.99: the criteria and headline read QPS at 0.95 and the summaries at 0.90, 0.95 and 0.99. In the pilot, 63% of the time went to points after that one (hnswlib at level 0.01 reached 0.99 at ef 10, then spent 22 minutes climbing). Best recall is then reported as "≥ 0.99" where a curve stopped there. The three levels cover the headline cells (0.01, 0.001) and one level where the planner traverses on both datasets (0.1). The full calibration curves of the exact scan and the expansion-2 traversal stay in `results/filtered/calib` for every level. The pilot's timings put the test sweep at roughly 15 to 20 hours.

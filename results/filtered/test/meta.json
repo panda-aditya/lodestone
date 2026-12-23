@@ -1,0 +1,56 @@
+{
+  "protocol": "docs/FILTERED_SEARCH.md section 5",
+  "commit": "848dda98e6ec87ee1a3723afba28b730003cb68c",
+  "started_utc": "2026-12-17T22:53:02Z",
+  "cpu": "AMD Ryzen 9 8945HS w/ Radeon 780M Graphics",
+  "kernel": "6.18.33.2-microsoft-standard-WSL2",
+  "battery_status_at_start": "2",
+  "power_plan": "Ultimate Performance",
+  "split": "test",
+  "methods": "planner,hnswlib",
+  "ablation_methods": "exact,traverse1,traverse2,postfilter,acorn-gamma,acorn-1",
+  "ablation_levels": "0.1,0.01,0.001",
+  "threshold_sift": 50007,
+  "threshold_glove": 25577,
+  "threshold_yfcc": 10002,
+  "m": 32,
+  "ef_construction": 200,
+  "efs": [
+    10,
+    16,
+    24,
+    32,
+    48,
+    64,
+    96,
+    128,
+    192,
+    256,
+    384,
+    512,
+    768,
+    1024,
+    2048,
+    4096
+  ],
+  "repeats": 5,
+  "stop_recall": 0.99,
+  "build_cpus": "0,2,4,6,8,10,12,14",
+  "search_cpu": 2,
+  "sessions_utc": [
+    [
+      "2026-12-17T22:53:02Z",
+      "2026-12-18T05:35:41Z"
+    ],
+    [
+      "2026-12-18T05:41:55Z",
+      "2026-12-18T09:00:39Z"
+    ],
+    [
+      "2026-12-18T09:00:40Z",
+      "2026-12-19T12:33:24Z"
+    ]
+  ],
+  "ended_utc": "2026-12-19T12:33:24Z",
+  "battery_status_at_end": "2"
+}
