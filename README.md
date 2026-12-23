@@ -4,7 +4,7 @@ A vector search engine in C++20 with a Python retrieval layer. It is built to an
 
 ## Status
 
-Phases 1 to 6 of 8 are complete. Phase 1 covers the build, CI, distance kernels, dataset tooling, exact search and the trial registry. Phase 2 covers the HNSW index and its comparison with hnswlib, which passed. Phase 3 covers filtered search and its pre-declared evaluation. Two versions of the filtered-search planner each met one of its two pass criteria and failed the other; the second fails it at 15 settings where the first failed at 36. Phase 4 covers the Python bindings, local embeddings and retrieval quality on three BEIR test sets, which passed its criterion. Phase 5 covers a fine-tuned embedding model, which failed its pass bar, and the end-to-end cost of filters and compression. Phase 6 covers product quantization, measured against FAISS IVF-PQ with no pass bar. The plan is in [`docs/PLAN.md`](docs/PLAN.md) and every decision behind it, with its reason, in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+Phases 1 to 6 and 8 of 8 are complete; Phase 7, the report site, is under review. Phase 1 covers the build, CI, distance kernels, dataset tooling, exact search and the trial registry. Phase 2 covers the HNSW index and its comparison with hnswlib, which passed. Phase 3 covers filtered search and its pre-declared evaluation. Two versions of the filtered-search planner each met one of its two pass criteria and failed the other; the second fails it at 15 settings where the first failed at 36. Phase 4 covers the Python bindings, local embeddings and retrieval quality on three BEIR test sets, which passed its criterion. Phase 5 covers a fine-tuned embedding model, which failed its pass bar, and the end-to-end cost of filters and compression. Phase 6 covers product quantization, measured against FAISS IVF-PQ with no pass bar. Phase 8 covers collections that can be changed while they are searched, survive being killed, and can be used over HTTP. The plan is in [`docs/PLAN.md`](docs/PLAN.md) and every decision behind it, with its reason, in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## What's here
 
@@ -21,6 +21,8 @@ Phases 1 to 6 of 8 are complete. Phase 1 covers the build, CI, distance kernels,
 | `lodestone_bench_hnsw` | Builds Lodestone's and hnswlib's indexes from the same data and times single-threaded search with their passes interleaved; recall@10 scored from the ids each returns |
 | `scripts/hnsw_repro.sh`, `lodestone.hnsw_repro` | Run the pre-registered comparison with hnswlib, log outside CPU load, record every point in the registry and compute the verdict |
 | `FilterIndex`, filtered `HnswIndex::search` | Labels and one integer attribute per vector; a query filter of any-of labels, all-of labels and a range, combined with AND. The planner counts the passing vectors exactly and probes the pass rate around the node where the query's descent reaches level 0, then scans the passing vectors, walks the graph as hnswlib does, or walks it expanding through neighbours of neighbours that fail the filter (after ACORN-1) |
+| `Collection` | Records with ids, vectors, labels and a value that can be added, replaced, removed and searched at the same time. Every change goes to a write-ahead log before it is acknowledged; reopening after a crash rebuilds the same state, byte for byte ([`docs/SERVICE.md`](docs/SERVICE.md)) |
+| `lodestone_server` | A collection over HTTP and JSON, for one machine: add, fetch, delete and search records with filters ([`docs/HTTP.md`](docs/HTTP.md)) |
 | `lodestone.filter_workloads`, `lodestone.yfcc` | Seeded synthetic filter workloads on SIFT and GloVe (random, positively and negatively correlated), and the 1M YFCC subset with its real tags |
 | `lodestone_bench_filter`, `scripts/filter_sweep.sh`, `lodestone.filter_eval`, `lodestone.filter_replay` | Filtered ground truth, the interleaved sweep against hnswlib's filter callback and the ACORN authors' code, calibration of the planner's parameters, and the verdict |
 | `lodestone` Python module | pybind11 bindings to exact search, `HnswIndex`, `FilterIndex` and product quantization, taking NumPy arrays ([`docs/PYTHON.md`](docs/PYTHON.md)) |
@@ -108,6 +110,16 @@ Details, and the same measurements for the fine-tuned model: [`results/e2e/`](re
 
 Each cell is the fastest setting that reaches the recall, with the bytes its search reads per vector, not counting the full vectors kept for re-ranking. Codes alone never reach 0.90 on any set. FAISS is ahead on GloVe at every recall level both reach. Its codes and lists take less memory than Lodestone's codes and graph at every code size, but on SIFT it also keeps a precomputed table that the figure leaves out (67 B a vector at 16-byte codes). Details: [`results/pq/`](results/pq/README.md).
 
+**Collections: what durability and writing cost** (200,000 SIFT vectors, no pass bar).
+
+- A single write takes 1.91 ms at the median with its log forced to disk, and 0.31 ms without.
+- Beside a writer that never pauses, the median search takes 160 µs instead of 141 µs, and the 99th percentile 279 µs instead of 221 µs.
+- A compaction holds up the writer, but not searches, for about 10 s.
+- Reopening takes 42.0 s when it replays the log and 0.38 s from a snapshot.
+- After every record was replaced once, recall@10 is 0.9880, against 0.9901 for a collection built afresh.
+
+Details: [`results/service/`](results/service/README.md).
+
 ## Design notes
 
 ### The same distance on every machine
@@ -127,6 +139,12 @@ The tests compare every kernel with the scalar one bit for bit, on every tail le
 
 `exact_knn` keeps each query's k best in a max-heap ordered by (distance, id) and splits the queries across threads in contiguous blocks, each writing only its own part of the output. Recall is scored against it exactly: a returned neighbour counts if its distance is at most the k-th exact distance, a comparison with no tolerance because every kernel returns the same bits ([`docs/BENCHMARKING.md`](docs/BENCHMARKING.md)).
 
+### Collections
+
+`Collection` wraps the graph for use as a store. One writer changes it while any number of searches run without waiting: links are single words published with release order, a new node is linked before it becomes visible, and a freed slot is reused only after every search that could still be on it has finished. Removed records are hidden at once and stay in the graph for routing until a compaction links their neighbours to one another.
+
+Changes are logged and forced to disk before they are applied. Applying one depends only on the state before it, so replaying the log rebuilds the same graph, and the tests check recovery by comparing a hash of the whole state: after a log cut at many positions, after flipped bits, and after 40 kills with `SIGKILL` in the middle of writing. The design, file formats and limits are in [`docs/SERVICE.md`](docs/SERVICE.md).
+
 ## Build
 
 Requires a C++20 compiler and CMake 3.20 or later. Configuring downloads GoogleTest, so the first configure needs network access.
@@ -142,6 +160,8 @@ With sanitizers (GCC or Clang):
 cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DLODESTONE_SANITIZER=address   # ASan + UBSan
 cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=Debug -DLODESTONE_SANITIZER=thread    # TSan
 ```
+
+The HTTP server is built with `-DLODESTONE_BUILD_SERVER=ON`, which also downloads cpp-httplib and nlohmann/json, checked against pinned digests.
 
 `LODESTONE_ISA=scalar|avx2|avx512` forces one set of distance kernels.
 
@@ -180,6 +200,8 @@ The files come from the ANN-benchmarks project. ann-benchmarks.com serves them s
 - Filtered-search QPS excludes the time to build each query's allow set, for every method. It is reported separately: 40–457 µs per query on SIFT, 0.18–3.4 ms on YFCC in the second test run, where it exceeds planner v2's search time in every bucket, and 39–347 µs on arXiv.
 - The two arXiv indexes don't fit in this laptop's memory together, so the arXiv filter comparison measures one library at a time instead of interleaving their passes. Ratios within 10% of 1 there are ties.
 - The outside-load check sees only Windows processes. A disturbance inside WSL is not caught; one YFCC bucket was affected this way and is marked in its results.
+- A collection has a fixed capacity and one writer at a time, and a compaction runs inside the write that triggers it, which takes about 10 s on 200,000 records. Recovery is tested by killing the process, not by cutting the power.
+- The HTTP server has no login or encryption and is meant for use from the same machine.
 - One machine for every measurement; results are not claimed to carry over to other hardware.
 - The distance kernels are float32 only; YFCC's uint8 vectors are converted to float32 before indexing.
 - The BEIR datasets carry no metadata suited to filters, so the end-to-end filter results use random ones. Those are the easy case; filters correlated with the query are measured only on the engine benchmarks.
