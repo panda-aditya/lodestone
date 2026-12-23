@@ -1,0 +1,5 @@
+# LF everywhere, so files hashed or parsed by tests are the same bytes on Windows and Linux.
+* text=auto eol=lf
+*.fbin binary
+*.u8bin binary
+*.ibin binary

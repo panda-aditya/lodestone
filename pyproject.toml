@@ -1,0 +1,25 @@
+[project]
+name = "lodestone"
+version = "0.1.0"
+description = "Vector search engine with filtered search, product quantization and a retrieval evaluation layer."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Aditya Panda" }]
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+# Not built as a package yet: the Python bindings (Phase 4) add a build backend.
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["python/tests"]
+pythonpath = ["python"]
