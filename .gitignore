@@ -26,6 +26,9 @@ dist/
 *.u8bin
 *.ibin
 *.hdf5
+# Small format fixtures shared by the C++ and Python tests are committed.
+!tests/data/*.fbin
+!tests/data/*.ibin
 
 # IDE and OS
 .vscode/

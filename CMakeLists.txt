@@ -63,6 +63,7 @@ if(LODESTONE_SANITIZER)
 endif()
 
 add_library(lodestone_core
+    src/bin_io.cpp
     src/build_info.cpp
     src/cpu_features.cpp
     src/distance.cpp
