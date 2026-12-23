@@ -232,3 +232,27 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
 - **Question:** ann-benchmarks.com served the files at about 15 KB/s (most of a day for both). Where do they come from?
 - **Answer:** The Hugging Face copy at `huggingface.co/datasets/hhy3/ann-datasets`. Before a file is first recorded, its size and eight 64 KB samples spread over it are compared with the canonical file at ann-benchmarks.com through range requests; the check is stored in `datasets/manifest.json` with the SHA-256 that pins the file from then on.
 - **Reason:** Same bytes as the canonical files at about 600 times the speed, with the copy checked rather than trusted. The ground-truth check (`python -m lodestone.gt_check`) checks the data a second way.
+
+### D-037: The HNSW index's C++ API
+- **Date:** 2026-12-15
+- **Question:** What is the public C++ interface of the HNSW index?
+- **Answer:** One class, `lodestone::HnswIndex` (`include/lodestone/hnsw.hpp`). It is built with a dimension, a metric, `HnswParams {M, ef_construction, seed}` and a fixed capacity. `add` inserts one vector and `add_all` a matrix, on one thread (deterministic) or several. `search(query, k, ef)` returns `Neighbor {distance, id}` closest first, with ties broken by id. `serialize`/`deserialize` and `save`/`load` handle persistence, and read-only accessors expose the graph for tests. A vector's id is its insertion number (`uint32`). Searches may run concurrently with each other, but not with inserts.
+- **Reason:** It mirrors hnswlib's surface, so the comparison is like for like. Sequential ids keep the on-disk format and the bindings simple. External labels, deletes and searching while inserting belong to the service layer (Phase 8, D-029), which can add them without changing this interface.
+
+### D-038: The HNSW on-disk format, version 1
+- **Date:** 2026-12-15
+- **Question:** How is an index stored on disk?
+- **Answer:** One little-endian file. A 56-byte header holds the magic `LDSTHNSW`, a format version (1), the dimension, metric, M, M0, ef_construction, seed and count, the entry point and the top level. Then come the level-0 blocks (link count, M0 link slots and the vector, per node), one level byte per node, the upper-level link lists of the nodes that have them, and a 64-bit FNV-1a hash of everything before it. Unused link slots are zero. `load` refuses any other version, a wrong hash, and any link that points outside the index. The layout is documented above `HnswIndex::serialize`.
+- **Reason:** The version field is there from the first file, as the plan asked. Zeroed slots and a fixed layout mean a deterministic build saves byte-identical files, so the pinned hash is the hash of the file itself. The hash and the link checks make a damaged file fail when it loads, rather than send a search out of bounds.
+
+### D-039: How node levels are drawn
+- **Date:** 2026-12-15
+- **Question:** How is each node's level drawn, given that the build must be byte-identical across compilers (D-015)?
+- **Answer:** With integer arithmetic only, from (seed, id). The draw is the id-th output of a SplitMix64 generator seeded with `seed`, and the level is the number of times it falls below 2^64/M, 2^64/M^2, and so on. That gives P(level >= l) = M^-l, the paper's distribution with mL = 1/ln M.
+- **Reason:** hnswlib computes `floor(-ln(u) * mL)`. `std::log` may round its last bit differently between C libraries, which would change a level now and then, and with it the graph and the hash. Drawing from the id rather than from a running generator also means a node's level does not depend on insertion order or thread. A test checks the distribution.
+
+### D-040: How hnswlib is built and run for the comparison
+- **Date:** 2026-12-15
+- **Question:** How is hnswlib run so that the D-012 comparison is fair?
+- **Answer:** In C++, as the header-only library at release v0.8.0, fetched by CMake. It is compiled into the same benchmark program as Lodestone and run through the same loop: the same data in memory, single-threaded search, the same warm-up and repeats, and the same timer. Its translation unit is compiled with `-march=native`, as hnswlib's own Python package is, so it uses AVX-512. Its results are scored like Lodestone's, by recomputing the distances of the ids it returns with Lodestone's kernels (D-035). Both libraries build with the same number of threads. The FAISS HNSW curve moves to Phase 3, next to FAISS ACORN.
+- **Reason:** Calling hnswlib from Python would add interpreter overhead to every query, which would understate its speed. Compiling it without its SIMD paths would do the same. In this setup the remaining differences are the two libraries' own code. The benchmark program is a measurement tool, not part of the library, so `-march=native` there doesn't affect Lodestone's portability.

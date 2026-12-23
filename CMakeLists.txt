@@ -69,6 +69,7 @@ add_library(lodestone_core
     src/distance.cpp
     src/distance_scalar.cpp
     src/exact_search.cpp
+    src/hnsw.cpp
 )
 target_include_directories(lodestone_core PUBLIC include)
 target_link_libraries(lodestone_core PUBLIC lodestone_options)
