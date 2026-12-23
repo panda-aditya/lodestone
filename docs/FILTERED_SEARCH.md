@@ -150,6 +150,23 @@ std::vector<Neighbor> search(std::span<const float> query, std::size_t k, std::s
 - The integer attribute is `.i64bin`, in the style of the BigANN files (D-032): a uint32 count and a uint32 dimension (always 1), then little-endian int64 values.
 - Each query's predicate is stored as JSON lines, one object per query with the fields `any_of`, `all_of` and `range`. These files are small, and readable in review.
 
+### 4.7 Planner v2: navigate and the probe (D-053 to D-055)
+
+Added after the first test run failed criterion 2. Sections 4.3 and 4.4 describe planner v1, which v2 contains: with the probe off, v2 is v1.
+
+**Navigate.** A third plan, the filtered search hnswlib runs with a filter callback, in Lodestone's code. On level 0 every unvisited neighbour of an expanded node has its distance computed and may enter the candidate list, whether or not it passes; only passing nodes enter the result list, and the stopping bound comes from the result list. The search therefore moves through failing nodes as easily as through passing ones. It is fast when most nodes near the query pass, and slow when few do, because it cannot stop until it has ef passing results.
+
+**Probe.** After the unfiltered descent to level 0, the planner reads the level-0 links of the entry node and of its first 8 neighbours, at most 2M · 9 = 576 slots with M = 32, and counts the slots that point at passing ids. With p passing slots out of n, the local pass rate is r = (p + 1) / (n + 2), smoothed so it is never 0 or 1. The probe computes no distances. The descent it needs is the one either graph plan does anyway, so a graph plan starts from the same entry node.
+
+**Rule.** With c the exact passing count:
+
+1. c ≤ T: the exact scan, with no probe.
+2. c · r ≤ K: the exact scan. Few passing vectors are near the query compared with how many the scan must compare, so the graph would have to search far.
+3. r ≥ τ: navigate.
+4. Otherwise: the two-hop traversal of 4.4.
+
+T, K and τ are fitted per dataset by replaying calibration queries (D-055), then frozen. `FilterSearchParams` gains `probe_limit` (K), `navigate_rate` (τ) and `force`, which runs one plan for the ablations; the defaults K = 0 and τ = 2 keep the probe off.
+
 ## 5. Evaluation protocol (pre-declared)
 
 ### 5.1 Datasets
@@ -242,6 +259,15 @@ A failed criterion is reported as failed, together with where it fails.
 ### 5.8 Registry
 
 Every configuration run, whether on calibration or test queries, is recorded in `registry/trials.jsonl` before its result is used, under the studies `filter-calib-*` and `filter-test-*`. The report tool refuses results that aren't registered, as in Phase 2.
+
+### 5.9 Second test run, for planner v2 (D-053 to D-055)
+
+Fixed after the first test run and before any measurement of the planner v2 plans:
+
+- **Calibration.** `results/filtered/calib2`: on calibration queries, every cell of every dataset, with the exact scan, the probe alone, the two-hop traversal and navigate. 500 queries per cell, 3 timed passes after the warm-up, the stop at recall 0.99, a 15 s cap per pass, and per-query hits and times (`PER_QUERY=1`). Study `filter-calib2`.
+- **Fit.** `python -m lodestone.filter_replay` chooses T, K and τ per dataset from the grid in D-055, by the rule of 5.6 applied to the replayed planner. Every candidate is registered (study `filter-calib2-replay`); the result is frozen in DECISIONS.md.
+- **Test.** `results/filtered/test2`: planner v2 and hnswlib, interleaved, at every level of every workload of every dataset, on the 1,000 test lines per cell ranked 1,001 to 2,000 by the D-048 hash, which the first test run never searched. Otherwise as the first test run: 5 timed passes, the stop at 0.99, the 60 s cap, the load check. Study `filter-test2`.
+- **Judgement.** Section 5.7's criteria, unchanged, on `test2`. The first test run's result is reported as well, as planner v1's.
 
 ## 6. Optimisations to measure (each with a before and after)
 

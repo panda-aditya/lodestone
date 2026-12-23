@@ -115,6 +115,10 @@ CONFIG_KEYS = (
     "ef_construction",
     "repeats",
 )
+# Fields added with planner v2 (D-053, D-054). They are part of a trial only when a
+# line has them, so lines written before them keep the trials they were recorded as.
+OPTIONAL_CONFIG_KEYS = ("probe_limit", "navigate_rate", "sample_skip")
+OPTIONAL_METRIC_KEYS = ("navigate_share",)
 METRIC_KEYS = (
     "recall",
     "qps_median",
@@ -130,7 +134,9 @@ METRIC_KEYS = (
 
 def trial(row: dict[str, Any], study: str) -> tuple[dict[str, Any], dict[str, float]]:
     config = {"study": study} | {k: row[k] for k in CONFIG_KEYS}
+    config |= {k: row[k] for k in OPTIONAL_CONFIG_KEYS if k in row}
     metrics = {k: float(row[k]) for k in METRIC_KEYS}
+    metrics |= {k: float(row[k]) for k in OPTIONAL_METRIC_KEYS if k in row}
     return config, metrics
 
 

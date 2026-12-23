@@ -464,6 +464,91 @@ struct HnswIndex::Impl {
         return top;
     }
 
+    // Filtered best-first search of level 0 that walks every node, as hnswlib
+    // does with a filter callback (docs/FILTERED_SEARCH.md 4.7). Every
+    // neighbour has its distance computed and may enter the candidate list, so
+    // the search moves through failing nodes as easily as through passing
+    // ones; only passing nodes enter the result. The stopping rule is
+    // search_layer's, with the bound taken from the passing results: until ef
+    // of them are found the search does not stop, which is why this plan is
+    // only chosen where most nodes near the query pass.
+    std::vector<Neighbor> search_navigate(std::uint32_t ep, float ep_d, const float* q, std::size_t ef,
+                                          const AllowSet& allow, FilterSearchStats& st) const {
+        const VisitedLease seen(visited, capacity);
+        std::vector<Neighbor> top;
+        std::vector<Neighbor> candidates;
+        top.reserve(ef + 1);
+        candidates.reserve(ef + 1);
+
+        seen->test_and_mark(ep);
+        ++st.distances;  // ep_d was computed on the way down; count it once here
+        candidates.push_back(Neighbor{ep_d, ep});
+        float bound = std::numeric_limits<float>::infinity();
+        if (allow.test(ep)) {
+            top.push_back(Neighbor{ep_d, ep});
+            bound = ep_d;
+        }
+
+        while (!candidates.empty()) {
+            const Neighbor c = candidates.front();
+            if (c.distance > bound && top.size() >= ef) break;
+            std::pop_heap(candidates.begin(), candidates.end(), CloserFirst{});
+            candidates.pop_back();
+            ++st.expanded;
+
+            const std::uint32_t* l = links_ptr(c.id, 0);
+            const std::uint32_t n = l[0];
+            if (n > 0) {
+                LODESTONE_PREFETCH(seen->tag(l[1]));
+                LODESTONE_PREFETCH(vec(l[1]));
+            }
+            for (std::uint32_t j = 1; j <= n; ++j) {
+                const std::uint32_t id = l[j];
+                if (j < n) {
+                    LODESTONE_PREFETCH(seen->tag(l[j + 1]));
+                    LODESTONE_PREFETCH(vec(l[j + 1]));
+                }
+                if (seen->test_and_mark(id)) continue;
+                const float d = dist(q, vec(id));
+                ++st.distances;
+                if (top.size() < ef || d < bound) {
+                    candidates.push_back(Neighbor{d, id});
+                    std::push_heap(candidates.begin(), candidates.end(), CloserFirst{});
+                    LODESTONE_PREFETCH(vec(candidates.front().id));
+                    if (allow.test(id)) {
+                        top.push_back(Neighbor{d, id});
+                        std::push_heap(top.begin(), top.end());
+                        if (top.size() > ef) {
+                            std::pop_heap(top.begin(), top.end());
+                            top.pop_back();
+                        }
+                        bound = top.front().distance;
+                    }
+                }
+            }
+        }
+        return top;
+    }
+
+    // The planner's probe (docs/FILTERED_SEARCH.md 4.7): reads the level-0
+    // links of `ep` and of its first `fanout` neighbours and counts how many
+    // of those slots point at passing ids. No distances, no visited marks:
+    // a few hundred bit tests on link lists that the search reads anyway.
+    [[nodiscard]] FilterProbe probe_at(std::uint32_t ep, const AllowSet& allow, std::size_t fanout) const {
+        FilterProbe p;
+        const std::uint32_t* l = links_ptr(ep, 0);
+        const std::uint32_t n = l[0];
+        for (std::uint32_t j = 1; j <= n; ++j) p.passing += allow.test(l[j]) ? 1U : 0U;
+        p.seen += n;
+        for (std::uint32_t j = 1; j <= n && j <= fanout; ++j) {
+            const std::uint32_t* l2 = links_ptr(l[j], 0);
+            const std::uint32_t n2 = l2[0];
+            for (std::uint32_t i = 1; i <= n2; ++i) p.passing += allow.test(l2[i]) ? 1U : 0U;
+            p.seen += n2;
+        }
+        return p;
+    }
+
     // The paper's neighbour-selection heuristic (hnswlib's
     // getNeighborsByHeuristic2). `sorted` is ordered closest first. A candidate
     // is kept only if it is closer to the base point than to every candidate
@@ -687,20 +772,70 @@ std::vector<Neighbor> HnswIndex::search(std::span<const float> query, std::size_
         q = unit.data();
     }
 
+    // Steps 1 to 4 of the rule in FilterSearchParams. The descent to level 0
+    // is done at most once: the probe and the graph plans start from the same
+    // entry node.
+    FilterPlan plan = params.force;
+    if (plan == FilterPlan::Auto && st.passing <= params.exact_threshold) plan = FilterPlan::Exact;
+    std::uint32_t cur = d.entry;
+    float cur_d = 0.0f;
+    bool descended = false;
+    const auto descend = [&] {
+        cur_d = d.dist(q, d.vec(cur));
+        for (int lc = d.max_level; lc > 0; --lc) d.greedy<false>(q, cur, cur_d, lc);
+        descended = true;
+    };
+    if (plan == FilterPlan::Auto) {
+        const bool probe_on = params.probe_limit > 0.0 || params.navigate_rate <= 1.0;
+        plan = FilterPlan::Traverse;
+        if (probe_on) {
+            descend();
+            st.probed = true;
+            st.probe = d.probe_at(cur, allow, kProbeFanout);
+            const double rate = st.probe.rate();
+            if (static_cast<double>(st.passing) * rate <= params.probe_limit) {
+                plan = FilterPlan::Exact;
+            } else if (rate >= params.navigate_rate) {
+                plan = FilterPlan::Navigate;
+            }
+        }
+    }
+    st.plan = plan;
+
     std::vector<Neighbor> found;
-    if (st.passing <= params.exact_threshold) {
+    if (plan == FilterPlan::Exact) {
         st.exact = true;
         found = d.exact_scan(q, k, allow, st);
     } else {
-        std::uint32_t cur = d.entry;
-        float cur_d = d.dist(q, d.vec(cur));
-        for (int lc = d.max_level; lc > 0; --lc) d.greedy<false>(q, cur, cur_d, lc);
-        const std::size_t mf = params.max_neighbors != 0 ? params.max_neighbors : std::size_t{d.m0};
-        found = d.search_filtered(cur, cur_d, q, std::max(ef, k), allow, mf, params.expansion, st);
+        if (!descended) descend();
+        if (plan == FilterPlan::Navigate) {
+            found = d.search_navigate(cur, cur_d, q, std::max(ef, k), allow, st);
+        } else {
+            const std::size_t mf = params.max_neighbors != 0 ? params.max_neighbors : std::size_t{d.m0};
+            found = d.search_filtered(cur, cur_d, q, std::max(ef, k), allow, mf, params.expansion, st);
+        }
     }
     std::sort(found.begin(), found.end());
     if (found.size() > k) found.resize(k);
     return found;
+}
+
+FilterProbe HnswIndex::probe(std::span<const float> query, const AllowSet& allow) const {
+    const Impl& d = *impl_;
+    if (query.size() != d.dim) throw std::invalid_argument("HNSW probe: wrong dimension");
+    if (allow.size() != d.count) throw std::invalid_argument("HNSW probe: allow set size differs from the index size");
+    if (d.count == 0) return {};
+    const float* q = query.data();
+    std::vector<float> unit;
+    if (d.metric == Metric::Cosine) {
+        unit.assign(query.begin(), query.end());
+        normalize(unit.data(), d.dim);
+        q = unit.data();
+    }
+    std::uint32_t cur = d.entry;
+    float cur_d = d.dist(q, d.vec(cur));
+    for (int lc = d.max_level; lc > 0; --lc) d.greedy<false>(q, cur, cur_d, lc);
+    return d.probe_at(cur, allow, kProbeFanout);
 }
 
 std::vector<Neighbor> HnswIndex::search(std::span<const float> query, std::size_t k, std::size_t ef,

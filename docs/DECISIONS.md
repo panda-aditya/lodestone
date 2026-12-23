@@ -369,3 +369,48 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
   2. **Ablations at three levels.** On SIFT and GloVe, the planner and hnswlib, which the criteria compare, run at every level of every workload. The other methods (exact scan, traversal at expansion 1 and 2, post-filtering, ACORN-γ, ACORN-1) run at levels 0.1, 0.01 and 0.001 of every workload. On YFCC every method runs at every bucket.
   3. **Two processes per workload.** The planner and hnswlib are interleaved in one process, as D-043 requires for the pair that is compared; the ablations run in a second process over the same graph.
 - **Reason:** No reported number needs a point past the first one at 0.99: the criteria and headline read QPS at 0.95 and the summaries at 0.90, 0.95 and 0.99. In the pilot, 63% of the time went to points after that one (hnswlib at level 0.01 reached 0.99 at ef 10, then spent 22 minutes climbing). Best recall is then reported as "≥ 0.99" where a curve stopped there. The three levels cover the headline cells (0.01, 0.001) and one level where the planner traverses on both datasets (0.1). The full calibration curves of the exact scan and the expansion-2 traversal stay in `results/filtered/calib` for every level. The pilot's timings put the test sweep at roughly 15 to 20 hours.
+
+### D-053: Criterion 2 is revisited with a second planner, judged on fresh test queries
+- **Date:** 2026-12-19
+- **Question:** The test run failed criterion 2 at 36 of 120 settings (`results/filtered/README.md`). Adi chose to fix it before Phase 4. How can a revised planner be judged without tuning on the test queries that showed the failure?
+- **Answer:**
+  1. **The first result stands.** Planner v1's test result is kept as recorded and reported as failed, next to the second result.
+  2. **Design on calibration queries only.** Planner v2 (D-054) and its parameters (D-055) are chosen on calibration queries. The test run's failures say only *where* v1 lost, which section 5.7 already published.
+  3. **Fresh test queries.** v2 is judged once, on lines that the first test run never searched: in each cell, the 1,000 test lines ranked 1,001 to 2,000 by the D-048 hash (`--sample-skip 1000`). Every SIFT, GloVe and YFCC cell has at least 5,380 test lines, so each gets a full 1,000. Ground truth already covers every line.
+  4. **Same criteria, same comparison.** Section 5.7 is unchanged. hnswlib is measured again on the same fresh lines, interleaved with v2 in one process (D-043), at every level of every workload, with D-052's stop at recall 0.99.
+  5. **Ablations are not rerun.** The exact scan, both traversals, post-filtering and ACORN do not depend on the planner; their test-run curves stand.
+- **Reason:** Rerunning v2 on the same 1,000 test lines would judge a design that was made after seeing those lines' results. Fresh lines from the same split keep the judgement held out, at no cost in ground truth or data.
+
+### D-054: Planner v2 adds a navigating search and a local probe
+- **Date:** 2026-12-19
+- **Question:** Where v1 lost, and why, on calibration evidence: (a) with 10% or more of vectors passing, the two-hop traversal does more work per useful result than hnswlib's callback, which walks through failing nodes (in the pilot at `label-rand` 0.5, hnswlib reached 0.95 at about 5,800 QPS, the traversal at about 2,900, and the one-hop traversal at about 4,200); (b) on SIFT, T had to be 50,007 because `range-neg` at 0.01 to 0.05 never reached 0.95 by traversal (D-051), which sent random and positively correlated filters at the same counts to the slower exact scan. What should v2 change?
+- **Answer:** Two additions to the planner of section 4.3, specified in section 4.7:
+  1. **A third plan, *navigate*.** hnswlib's filtered search, in Lodestone's code: every neighbour's distance is computed and may enter the candidate list; only passing nodes enter the result.
+  2. **A probe.** After the unfiltered descent to level 0, the planner reads the level-0 links of the entry node and of its first 8 neighbours (at most 576 slots with M = 32) and counts the slots that point at passing ids. The smoothed share is the local pass rate r. No distances are computed; the descent is the one the graph plans need anyway.
+  3. **The rule.** With c the exact passing count: the exact scan if c ≤ T or c·r ≤ K; otherwise navigate if r ≥ τ; otherwise the two-hop traversal. c·r estimates how many passing vectors the graph search would meet near the query, relative to how many the exact scan must compare. Negatively correlated filters have r near 0 and go to the exact scan; random and positive ones at the same c have larger r and go to the graph.
+  4. **Defaults keep v1.** K = 0 and τ > 1 turn the probe off, which is v1. Existing tests and pinned hashes are unchanged.
+- **Reason:** Both failures come from information v1 did not have: whether most nodes near the query pass, and whether the passing vectors lie near the query at all. The probe reads exactly that, for a few microseconds per query (about 8 µs on SIFT, descent included, on the smoke test). A cardinality-only planner cannot tell a negatively correlated range from a random one, as D-051 noted.
+
+### D-055: Planner v2's parameters are fitted by replaying calibration queries
+- **Date:** 2026-12-19
+- **Question:** The rule has three parameters, T, K and τ, and it routes each query on its own. How are they chosen?
+- **Answer:**
+  1. **Calibration run.** On calibration queries, every cell of SIFT, GloVe and YFCC is measured with the exact scan, the probe alone, the two-hop traversal and navigate, writing each query's hits and median time (`PER_QUERY=1`). Settings: 500 queries per cell (D-048's hash order), 3 timed passes after the warm-up, D-052's stop at recall 0.99, and a 15 s cap per pass (below 33 QPS a plan stops climbing; every plan that matters is far faster). The run is registered as study `filter-calib2`.
+  2. **Replay.** `python -m lodestone.filter_replay` replays every (T, K, τ) on the grid T ∈ {0, 1k, 2k, 5k, 10k, 20k, 50k, 100k}, K ∈ {0, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000}, τ ∈ {0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9, 2}: each query takes its plan's hits and time at each ef, plus the probe's time when it probes. A plan that stopped climbing keeps its last point.
+  3. **Choice.** Section 5.6's rule, per dataset: a candidate under which any calibration cell misses recall 0.95 is ruled out; the largest summed log QPS at 0.95 wins; ties go to the smaller T, then K, then the larger τ. All 832 candidates per dataset are recorded in the registry (study `filter-calib2-replay`) before the choice is used, and the parameters are then frozen in a new entry here.
+- **Reason:** Measuring the planner itself at each of 832 settings would take weeks; replaying per-query measurements gives each setting's recall and time from one run. The replay is slightly pessimistic about the probe (it pays the descent twice) and slightly optimistic past a plan's last measured ef; neither matters for the criteria, which are judged on v2 measured for real on test queries.
+
+### D-056: Planner v2's parameters, frozen before the second test run
+- **Date:** 2026-12-20
+- **Question:** What did the replay of D-055 choose, and is anything changed before v2 meets test queries?
+- **Answer:** The rule's output, unchanged:
+
+  | Dataset | T | K | τ | Score (summed log QPS at 0.95) | Count-only best (K = 0, τ = 2) |
+  |---|---:|---:|---:|---:|---:|
+  | SIFT-1M | 2,000 | 200 | 0.1 | 475.6 | 454.9 at T = 50,000 |
+  | GloVe-100 | 5,000 | 1,000 | 0.3 | 421.1 | 417.8 at T = 50,000 |
+  | YFCC 1M | 1,000 | 50 | 0.5 | 94.5 | 94.1 at T = 10,000 |
+
+  On SIFT, 384 of the 832 candidates miss recall 0.95 somewhere and are ruled out; on GloVe and YFCC, none. The second test run uses these values (`THRESHOLD_*`, `PROBE_LIMIT_*`, `NAVIGATE_RATE_*` in `scripts/filter_sweep.sh`). Per-cell results are in `results/filtered/calib2/replay.json`.
+- **Forecast, written before the test run:** hnswlib was not measured on calibration queries, so the only comparison available is rough: v2's replayed QPS at 0.95 on calibration queries against hnswlib's on the first test run's queries, timed per query against per pass. By that comparison v2 trails hnswlib at 4 GloVe and 18 SIFT settings, against v1's 11 and 25, and none on YFCC. Most of these are settings where 10% or more pass and v2 navigates nearly every query, at 0.75 to 0.96 of hnswlib's QPS: navigate is hnswlib's algorithm, and the probe and the count cost a few percent on top. The forecast changes nothing; the verdict is the test run's.
+- **Reason:** D-055 fixed the choice before the calibration run; changing the parameters now would make the rule meaningless. Writing the forecast down first keeps the test run a check on it rather than a surprise to explain afterwards.

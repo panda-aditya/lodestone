@@ -19,6 +19,7 @@ namespace {
 using lodestone::AllowSet;
 using lodestone::Filter;
 using lodestone::FilterIndex;
+using lodestone::FilterPlan;
 using lodestone::FilterSearchParams;
 using lodestone::FilterSearchStats;
 using lodestone::HnswIndex;
@@ -297,6 +298,128 @@ TEST(FilteredSearch, RefusesBadArguments) {
     EXPECT_THROW((void)f.index.search(f.queries.row(0), 10, 32, AllowSet(10)), std::invalid_argument);
     EXPECT_THROW((void)f.index.search(f.queries.row(0), 10, 32, every(3000, 2), {.expansion = 3}),
                  std::invalid_argument);
+    EXPECT_THROW((void)f.index.probe(f.queries.row(0), AllowSet(10)), std::invalid_argument);
+}
+
+// ---- Planner v2: navigate, probe and routing (section 4.7) ---------------------
+
+constexpr FilterSearchParams kNavigate{.force = FilterPlan::Navigate};
+
+TEST(FilteredSearch, NavigateKeepsRecallWhenMostPass) {
+    const Fixture f;
+    for (const std::size_t stride : {1, 2, 4}) {
+        EXPECT_GE(f.recall(every(3000, stride), 32, kNavigate), 0.9) << "1 in " << stride << " passing";
+    }
+}
+
+TEST(FilteredSearch, NavigateWithEverythingPassingIsTheUnfilteredSearch) {
+    const Fixture f;
+    const AllowSet all(3000, true);
+    for (std::size_t q = 0; q < f.queries.rows; ++q) {
+        EXPECT_EQ(f.index.search(f.queries.row(q), 10, 24, all, kNavigate), f.index.search(f.queries.row(q), 10, 24));
+    }
+}
+
+TEST(FilteredSearch, NavigateResultsPassAreSortedAndUnique) {
+    const Fixture f;
+    const AllowSet allow = every(3000, 3);
+    for (std::size_t q = 0; q < 10; ++q) {
+        FilterSearchStats st;
+        const auto got = f.index.search(f.queries.row(q), 10, 32, allow, kNavigate, &st);
+        EXPECT_EQ(st.plan, FilterPlan::Navigate);
+        EXPECT_FALSE(st.probed);
+        ASSERT_EQ(got.size(), 10U);
+        EXPECT_TRUE(std::is_sorted(got.begin(), got.end()));
+        std::set<std::uint32_t> ids;
+        for (const auto& n : got) {
+            EXPECT_TRUE(allow.test(n.id));
+            ids.insert(n.id);
+        }
+        EXPECT_EQ(ids.size(), got.size());
+    }
+    AllowSet three(3000);
+    for (const std::uint32_t id : {17U, 900U, 2999U}) three.set(id);
+    three.recount();
+    EXPECT_EQ(f.index.search(f.queries.row(0), 10, 32, three, kNavigate).size(), 3U);
+}
+
+TEST(FilteredSearch, ProbeCountsPassingLinkSlots) {
+    const Fixture f;
+    const std::size_t most = 2 * 12 * (1 + HnswIndex::kProbeFanout);  // level-0 degree 2M, M = 12
+    for (std::size_t q = 0; q < 10; ++q) {
+        const auto all = f.index.probe(f.queries.row(q), AllowSet(3000, true));
+        EXPECT_GT(all.seen, 0U);
+        EXPECT_LE(all.seen, most);
+        EXPECT_EQ(all.passing, all.seen);
+        const auto none = f.index.probe(f.queries.row(q), AllowSet(3000));
+        EXPECT_EQ(none.passing, 0U);
+        EXPECT_EQ(none.seen, all.seen);
+        EXPECT_GT(none.rate(), 0.0);
+        EXPECT_LT(all.rate(), 1.0);
+    }
+}
+
+TEST(FilteredSearch, PlannerFollowsTheRule) {
+    const Fixture f;
+    const AllowSet allow = every(3000, 5);  // 600 pass
+    const auto run = [&](const FilterSearchParams& p) {
+        FilterSearchStats st;
+        (void)f.index.search(f.queries.row(4), 10, 32, allow, p, &st);
+        return st;
+    };
+    // Defaults: no probe, so the traversal of D-051's planner.
+    auto st = run({});
+    EXPECT_FALSE(st.probed);
+    EXPECT_EQ(st.plan, FilterPlan::Traverse);
+    // Step 1 decides on the count alone, before any probe.
+    st = run({.exact_threshold = 600, .probe_limit = 1.0, .navigate_rate = 0.0});
+    EXPECT_FALSE(st.probed);
+    EXPECT_EQ(st.plan, FilterPlan::Exact);
+    EXPECT_TRUE(st.exact);
+    // Step 2: count times local rate is at most K.
+    st = run({.probe_limit = 600.0});
+    EXPECT_TRUE(st.probed);
+    EXPECT_EQ(st.plan, FilterPlan::Exact);
+    EXPECT_EQ(st.probe.passing, f.index.probe(f.queries.row(4), allow).passing);
+    // Step 3: a local rate at or above tau navigates.
+    st = run({.navigate_rate = 0.0});
+    EXPECT_TRUE(st.probed);
+    EXPECT_EQ(st.plan, FilterPlan::Navigate);
+    // Step 4: otherwise traverse.
+    st = run({.probe_limit = 1e-9, .navigate_rate = 1.0});
+    EXPECT_TRUE(st.probed);
+    EXPECT_EQ(st.plan, FilterPlan::Traverse);
+}
+
+TEST(FilteredSearch, ProbeSeesNegativeCorrelation) {
+    // As in ReachesPassingVectorsFarFromTheQuery: the passing vectors are all
+    // far from the queries, so the probe finds a local rate well below the
+    // global one on average. With K = c * 0.05, each query goes to the exact
+    // scan exactly when its own rate is at most 0.05, and most of them do.
+    Fixture f;
+    AllowSet allow(3000);
+    for (std::uint32_t i = 0; i < 3000; ++i) {
+        if (f.base.row(i)[0] > 0.8f) allow.set(i);
+    }
+    allow.recount();
+    for (std::size_t q = 0; q < f.queries.rows; ++q) f.queries.data[q * f.queries.cols] = -1.0f;
+    const double global = static_cast<double>(allow.count()) / 3000.0;
+    double local = 0.0;
+    for (std::size_t q = 0; q < f.queries.rows; ++q) local += f.index.probe(f.queries.row(q), allow).rate();
+    EXPECT_LT(local / static_cast<double>(f.queries.rows), global / 2);
+    const FilterSearchParams p{.probe_limit = static_cast<double>(allow.count()) * 0.05};
+    std::size_t exact = 0;
+    for (std::size_t q = 0; q < f.queries.rows; ++q) {
+        FilterSearchStats st;
+        const auto got = f.index.search(f.queries.row(q), 10, 32, allow, p, &st);
+        ASSERT_TRUE(st.probed);
+        EXPECT_EQ(st.exact, st.probe.rate() <= 0.05) << "query " << q;
+        if (st.exact) {
+            ++exact;
+            EXPECT_EQ(got, f.truth(q, 10, allow));
+        }
+    }
+    EXPECT_GT(exact, f.queries.rows / 2);
 }
 
 }  // namespace

@@ -2,39 +2,131 @@
 
 Lodestone's filtered search measured against hnswlib v0.8.0's filter callback, the ACORN authors' code and Lodestone's own parts, on SIFT-1M and GloVe-100 with synthetic filters and on a 1M subset of YFCC with its real tags. The protocol, fixed before any test query was searched, is [`docs/FILTERED_SEARCH.md`](../../docs/FILTERED_SEARCH.md) section 5, with D-048 to D-052. Every point here is in [`registry/trials.jsonl`](../../registry/trials.jsonl).
 
-Lodestone's method is a planner. It counts the vectors that pass the query's filter. If the count is at most a threshold T, it scans them exactly; otherwise it walks the graph, expanding through neighbours of neighbours when a neighbour fails the filter (expansion depth 2, after ACORN-1). T was fitted on calibration queries for each dataset and then frozen (D-051): 50,007 on SIFT, 25,577 on GloVe and 10,002 on YFCC.
+Lodestone's method is a planner, and there are two versions of it.
+
+- **Planner v1** counts the vectors that pass the query's filter. If the count is at most a threshold T, it scans them exactly; otherwise it walks the graph, expanding through neighbours of neighbours when a neighbour fails the filter (`traverse2`: expansion depth 2, after ACORN-1). T was fitted on calibration queries and frozen (D-051): 50,007 on SIFT, 25,577 on GloVe and 10,002 on YFCC.
+- **Planner v2** (D-054, [`FILTERED_SEARCH.md`](../../docs/FILTERED_SEARCH.md) section 4.7) adds a second walk and a local probe. `navigate` is hnswlib's filtered search, written in Lodestone: it walks the whole graph and only skips failing nodes when collecting results. The probe takes the node where the query's unfiltered descent through the upper layers reaches level 0, and counts the passing vectors among its level-0 neighbours and those of its first 8 neighbours, which gives a local pass rate r. A query is scanned exactly if its count c ≤ T or c·r ≤ K; otherwise it navigates if r ≥ τ, and walks with `traverse2` if not. T, K and τ were fitted per dataset by replaying calibration queries and frozen before the test run (D-055, D-056):
+
+  | Dataset | T | K | τ |
+  |---|---:|---:|---:|
+  | SIFT-1M | 2,000 | 200 | 0.1 |
+  | GloVe-100 | 5,000 | 1,000 | 0.3 |
+  | YFCC 1M | 1,000 | 50 | 0.5 |
+
+v1 was judged on the first test run and failed criterion 2. v2 was judged on a second test run over test queries the first never searched (D-053). Both results are reported here.
 
 ## State
 
 | Run | Directory | Queries | What it measured | Registry study |
 |---|---|---|---|---|
-| Calibration | [`calib/`](calib/) | calibration split | exact scan and expansion-2 traversal at every level, to fit T | `filter-calib` |
+| Calibration, v1 | [`calib/`](calib/) | calibration split | exact scan and expansion-2 traversal at every level, to fit T | `filter-calib` |
 | Pilot | [`pilot/`](pilot/) | calibration split | all methods on SIFT `label-rand` at three levels, to time the test sweep (D-052) | `filter-pilot` |
-| Test | [`test/`](test/) | test split | every method under D-052's scope; the criteria are judged here | `filter-test`, `filter-test-remeasure` |
+| Test, v1 | [`test/`](test/) | test split, lines ranked 1–1,000 by the D-048 hash | every method under D-052's scope; v1's criteria are judged here | `filter-test`, `filter-test-remeasure` |
+| Calibration, v2 | [`calib2/`](calib2/) | calibration split | exact scan, probe, `traverse2` and `navigate` per query at every level, replayed to fit T, K and τ | `filter-calib2`, `filter-calib2-replay` |
+| Test, v2 | [`test2/`](test2/) | test split, lines ranked 1,001–2,000 | planner v2 and hnswlib at every level; v2's criteria are judged here | `filter-test2` |
 
-The test run used commit `848dda9`, 1,000 test queries per cell, M 32, efConstruction 200 and single-threaded search on a pinned core, with the methods interleaved and outside load logged (D-043). It ran on AC power with the Ultimate Performance power plan between 2026-12-17 22:53 and 2026-12-19 12:33 UTC. Raw lines, the load log and session times are in [`test/`](test/); the report is [`test/summary.json`](test/summary.json).
+Both test runs used 1,000 test queries per cell, M 32, efConstruction 200, 5 timed passes and single-threaded search on a pinned core, with the methods interleaved and outside load logged (D-043), on AC power with the Ultimate Performance power plan. The v1 run used commit `848dda9` and ran between 2026-12-17 22:53 and 2026-12-19 12:33 UTC. The v2 run used commit `ff38fe8` and ran between 2026-12-20 11:37 and 22:56 UTC. Raw lines, load logs and session times are in each run's directory; the reports are [`test/summary.json`](test/summary.json) and [`test2/summary.json`](test2/summary.json).
 
 ## Verdict
 
-| Criterion (section 5.7) | Result |
-|---|---|
-| 1. Coverage: the planner reaches recall@10 ≥ 0.95 at every workload and level on SIFT and GloVe | **pass**, 120 of 120 settings |
-| 2. Against stock HNSW: wherever hnswlib's callback reaches 0.95, the planner's QPS at 0.95 is at least hnswlib's | **fail** at 36 of 120 settings: 25 on SIFT, 11 on GloVe |
-| 3. Against ACORN: reported, no bar | ACORN-γ is faster than the planner at 2 of 40 SIFT and GloVe settings measured, ACORN-1 at none |
+| Criterion (section 5.7) | Planner v2 (second test run) | Planner v1 (first test run) |
+|---|---|---|
+| 1. Coverage: the planner reaches recall@10 ≥ 0.95 at every workload and level on SIFT and GloVe | **pass**, 120 of 120 settings | **pass**, 120 of 120 settings |
+| 2. Against stock HNSW: wherever hnswlib's callback reaches 0.95, the planner's QPS at 0.95 is at least hnswlib's | **fail** at 15 of the 107 settings where hnswlib reaches 0.95: 10 on SIFT, 5 on GloVe | **fail** at 36 of 108: 25 on SIFT, 11 on GloVe |
+| 3. Against ACORN: reported, no bar | not measured in the second run | ACORN-γ is faster than the planner at 2 of 40 SIFT and GloVe settings measured, ACORN-1 at none |
+
+hnswlib's callback never reaches 0.95 at 13 settings in the second run and 12 in the first, all on `label-neg`. The planner reaches it at every one of them in both runs.
 
 ## Headline
 
-Fixed in advance: SIFT-1M at selectivity s = 0.01 and 0.001 on `label-rand`, and s = 0.01 on `label-neg`. QPS is at recall@10 0.95, single-threaded, with the allow set built before timing. "End to end" adds back the time to build the query's allow set, 42–46 µs per query here.
+Fixed in advance: SIFT-1M at selectivity s = 0.01 and 0.001 on `label-rand`, and s = 0.01 on `label-neg`. QPS is at recall@10 0.95, single-threaded, with the allow set built before timing. "End to end" adds back the time to build the query's allow set: 43–65 µs per query in the second run, 42–46 µs in the first. The two runs searched different test queries.
 
-| Setting | Lodestone QPS | End to end | hnswlib QPS | Best recall, Lodestone / hnswlib |
-|---|---:|---:|---:|---|
-| `label-rand`, s = 0.01 | 996 | 952 | 548 | 1.000 / 0.996 |
-| `label-rand`, s = 0.001 | 13,070 | 8,453 | 78 | 1.000 / 0.999 |
-| `label-neg`, s = 0.01 | 828 | 792 | not reached | 1.000 / 0.896 |
+| Setting | Run | Lodestone QPS | End to end | hnswlib QPS | Best recall, Lodestone / hnswlib |
+|---|---|---:|---:|---:|---|
+| `label-rand`, s = 0.01 | v2 | 948 | 893 | 469 | 0.991 / 0.996 |
+| | v1 | 996 | 952 | 548 | 1.000 / 0.996 |
+| `label-rand`, s = 0.001 | v2 | 10,895 | 7,406 | 69 | 1.000 / 1.000 |
+| | v1 | 13,070 | 8,453 | 78 | 1.000 / 0.999 |
+| `label-neg`, s = 0.01 | v2 | 864 | 823 | not reached | 1.000 / 0.901 |
+| | v1 | 828 | 792 | not reached | 1.000 / 0.896 |
 
-At s = 0.01 and below, every query in these settings goes to the exact scan, so Lodestone's recall is 1.0.
+v1 sends every query in these settings to the exact scan. v2 does too, except at `label-rand` s = 0.01, where 89% go to the exact scan through the probe (c·r ≤ K) and the rest to `traverse2`.
 
-## Where criterion 2 fails
+## Where criterion 2 fails: planner v2
+
+Each cell is Lodestone's QPS divided by hnswlib's at recall 0.95, on the second test run. Bold cells are below 1.0, where the criterion fails. "h < 0.95" means hnswlib never reached 0.95 on the ef grid; its best recall is in brackets. `mixed` is defined only for s ≤ 0.05.
+
+**SIFT-1M**
+
+| Workload | 0.5 | 0.2 | 0.1 | 0.05 | 0.02 | 0.01 | 0.005 | 0.002 | 0.001 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `label-rand` | 1.02 | **0.999** | **0.67** | 1.37 | 1.67 | 2.02 | 5.87 | 33 | 159 |
+| `label-pos` | 1.00 | 1.04 | **0.96** | 1.03 | **0.88** | **0.79** | **0.84** | **0.83** | 1.18 |
+| `label-neg` | h < 0.95 (0.90) | h < 0.95 (0.93) | h < 0.95 (0.87) | h < 0.95 (0.87) | h < 0.95 (0.89) | h < 0.95 (0.90) | h < 0.95 (0.92) | 1,558 | h < 0.95 (0.93) |
+| `range-rand` | **0.95** | 1.02 | **0.75** | 1.22 | 1.82 | 2.01 | 5.27 | 22 | 65 |
+| `range-pos` | 1.01 | 1.06 | 1.05 | **0.97** | 1.55 | 2.07 | 3.46 | 15 | 52 |
+| `range-neg` | 3.09 | 21 | 46 | 36 | 113 | 301 | 982 | 3,666 | 8,924 |
+| `mixed` | | | | 1.27 | 2.04 | 2.04 | 5.12 | 21 | 63 |
+
+**GloVe-100**
+
+| Workload | 0.5 | 0.2 | 0.1 | 0.05 | 0.02 | 0.01 | 0.005 | 0.002 | 0.001 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `label-rand` | 1.03 | **0.75** | 1.06 | 1.34 | 3.26 | 6.89 | 18 | 77 | 335 |
+| `label-pos` | 1.08 | **0.999** | 1.04 | 1.23 | 1.63 | 2.23 | 2.95 | 4.64 | 11 |
+| `label-neg` | 2.60 | 9.09 | h < 0.95 (0.78) | h < 0.95 (0.70) | h < 0.95 (0.85) | h < 0.95 (0.93) | h < 0.95 (0.95) | 3,925 | 3,527 |
+| `range-rand` | 1.00 | **0.76** | **0.99** | 1.42 | 3.36 | 6.74 | 15 | 43 | 114 |
+| `range-pos` | 1.08 | **0.90** | 1.09 | 1.41 | 3.54 | 6.75 | 15 | 42 | 93 |
+| `range-neg` | 1.06 | 1.20 | 1.96 | 3.60 | 10 | 29 | 89 | 626 | 2,236 |
+| `mixed` | | | | 1.22 | 3.14 | 6.96 | 14 | 43 | 112 |
+
+GloVe `label-neg` at 0.005 shows 0.95 in brackets because hnswlib's best recall, 0.945, rounds up.
+
+The 15 failures fall into three groups. The share of queries sent to each plan is from the planner's point at the smallest ef that reaches 0.95.
+
+- **Mild filters where v2 navigates every query (2 settings: SIFT `label-rand` 0.2 at 0.999, SIFT `range-rand` 0.5 at 0.95).** Here v2 runs hnswlib's algorithm, and the count and the probe cost the rest. This is the residue the forecast expected.
+- **Mild filters where the probe sends queries to `traverse2` (8 settings, ratios 0.67 to 0.999).** On GloVe at s = 0.1 and 0.2 with random filters, the local rate is below τ = 0.3 for every query, so v2 walks with `traverse2` as v1 did, and runs at 0.75–0.99 of hnswlib. On SIFT at s = 0.1 with random filters, 54% of queries navigate and the rest walk with `traverse2`; the planner needs ef 24 to reach 0.95 where hnswlib needs ef 10, and runs at 0.67–0.75. GloVe `label-pos` and `range-pos` at 0.2 and SIFT `label-pos` at 0.1 are mixtures of the two walks.
+- **SIFT with positively correlated filters at 0.2–5% passing (5 settings, ratios 0.79 to 0.97).** v2 splits these queries among the exact scan (69% at s = 0.002, falling to 1% at `range-pos` 0.05), `navigate` and `traverse2`, and hnswlib's walk is faster than the mixture. v1 lost these settings by more (0.09–0.62 of hnswlib), because it sent every query to the exact scan.
+
+Every failure is at 0.67 or more of hnswlib's QPS, and 7 of the 15 are at 0.90 or more. v1's failures went as low as 0.09.
+
+### The forecast against the result
+
+D-056 wrote down a forecast before the second run: v2 would trail hnswlib at 4 GloVe and 18 SIFT settings. It trails at 5 and 10.
+
+- **SIFT:** all 10 failures were among the 18 forecast. The other 8 forecast settings passed, at 1.00 to 1.06.
+- **GloVe:** 3 of the 5 failures were forecast (`label-rand` 0.2, `range-pos` 0.2, `range-rand` 0.2). The 2 not forecast are `label-pos` 0.2 at 0.999 and `range-rand` 0.1 at 0.99. One forecast setting, `label-rand` 0.1, passed at 1.06.
+
+The forecast compared v2's replayed calibration times with hnswlib's first-run times, so it was a rough check. It was right about where v2 would lose, and too pessimistic about how often.
+
+## YFCC 1M: planner v2
+
+Each row is a bucket of actual selectivity over YFCC test queries (lines ranked 1,001–2,000), up to 1,000 per bucket. There are no queries above the 0.1 bucket. YFCC carries no pass bar (section 5.7).
+
+| Bucket | Passing (mean) | Lodestone QPS | hnswlib QPS | Ratio | Best recall, L / h |
+|---|---:|---:|---:|---:|---|
+| 0.00001 | 38 | 48,792 | 4.2 | 11,617 | 1.000 / 0.999 |
+| 0.0001 | 143 | 19,699 | 20 | 1,000 | 1.000 / 0.996 |
+| 0.0002 | 325 | 9,829 | 34 | 293 | 1.000 / 0.997 |
+| 0.0005 | 705 | 6,753 | 77 | 88 | 1.000 / 0.990 |
+| 0.001 | 1,481 | 3,527 | 115 | 31 | 0.995 / 0.993 |
+| 0.002 | 3,232 | 2,192 | 221 | 9.92 | 0.991 / 0.990 |
+| 0.005 | 7,242 | 1,528 | 457 | 3.34 | 0.991 / 0.991 |
+| 0.01 | 14,117 | 2,050 | 763 | 2.69 | 0.991 / 0.995 |
+| 0.02 | 29,998 | 3,122 | 1,389 | 2.25 | 0.991 / 0.994 |
+| 0.05 | 73,045 | 3,589 | 2,466 | 1.46 | 0.993 / 0.993 |
+| 0.1 | 143,088 | 3,786 | 3,628 | 1.04 | 0.992 / 0.991 |
+
+- Lodestone is faster than hnswlib in every bucket.
+- v2 is faster than v1 at the 0.002 and 0.005 buckets (2,192 against 1,792, and 1,528 against 803). There v1 sent every query to the exact scan (T = 10,002), and v2 sends 24% and 72% of them to `traverse2`. From 0.01 up, both versions walk nearly every query with `traverse2`, and v2 navigates at most 2%: YFCC's τ is 0.5, and the probe rarely sees that many passing neighbours. The two runs searched different queries.
+- The 0.1 bucket was measured normally in this run: hnswlib at 3,628 QPS, against 142 in the first run's disturbed measurement.
+- Building the allow set from YFCC's tags cost 0.18 to 3.4 ms per query in this run, more than the search in every bucket. hnswlib read the same prebuilt allow set; see the first run's notes below.
+
+## Planner v1: the first test run
+
+Everything in this section is from the first test run ([`test/`](test/)), with planner v1 and the test lines ranked 1–1,000. It is the only run that measured the ablation and ACORN.
+
+### Where criterion 2 failed
 
 Each cell is Lodestone's QPS divided by hnswlib's at recall 0.95. Bold cells are below 1.0, where the criterion fails. "h < 0.95" means hnswlib never reached 0.95 on the ef grid; its best recall is in brackets. `mixed` is defined only for s ≤ 0.05.
 
@@ -69,7 +161,7 @@ The 36 failures fall into two groups.
 
 Where hnswlib doesn't fail outright, Lodestone's advantage comes from the exact scan at low selectivity and from the expansion-2 walk on negatively correlated filters. hnswlib never reaches 0.95 at 12 settings, all on `label-neg` (8 on SIFT, 4 on GloVe); the planner reaches it at all 12.
 
-## YFCC 1M
+### YFCC 1M
 
 Each row is a bucket of actual selectivity over the YFCC test queries, up to 1,000 per bucket. There are no queries above the 0.1 bucket. YFCC carries no pass bar (section 5.7).
 
@@ -91,7 +183,7 @@ Each row is a bucket of actual selectivity over the YFCC test queries, up to 1,0
 - Building the allow set from YFCC's tags costs 0.5 to 3.6 ms per query, far more than on the synthetic sets (42 to 442 µs on SIFT). At 0.01 and above that cost is larger than the search: end to end, Lodestone's QPS at 0.05 would be about 330. hnswlib's callback read the same prebuilt allow set, so its own cost of evaluating tags isn't measured either.
 - **The 0.1 bucket was disturbed and its ratio shouldn't be read as a result.** It was measured first, right after the four YFCC indexes were built. From 07:32 to 07:53 UTC every method ran at a fraction of its later speed: hnswlib's QPS at 0.95 was 142, against 2,182 in the 0.05 bucket where half as many vectors pass, and Lodestone's QPS rose elevenfold between ef 64 and ef 96. Outside load on the Windows side was 0.13 to 0.23 CPUs then, so the protocol's check did not flag it. The cause wasn't identified. The row is kept as measured.
 
-## Ablation and ACORN
+### Ablation and ACORN
 
 QPS at recall 0.95 at the three ablation levels (D-052). "< 0.95" means the method never reached 0.95; its best recall is in brackets. `traverse1` and `traverse2` are Lodestone's walk alone at expansion depth 1 and 2; `exact` is the exact scan alone; `postfilter` is Lodestone's unfiltered search with over-fetch, then filtered.
 
@@ -160,12 +252,22 @@ The allow set is a bitset of N bits per query, 122 KiB at N = 1M, built before t
 
 ## Measurement notes
 
+**Second test run (planner v2).**
+
+- **Outside load.** The median 5-second sample of CPU used by other Windows processes was 0.12 logical CPUs over the run, and 0.7% of samples were above 1.0. Three settings averaged more than 1.0 during their first measurement and were measured again, as D-043 requires: SIFT `label-rand` at 0.05, 0.1 and 0.2. The report uses the second measurement. No setting is above the limit in the measurement used; the highest is SIFT `label-neg` at 0.2, at 0.91 CPUs.
+- **Spread between passes.** The median ratio of a point's fastest pass to its slowest is 1.03, and 95% of points are below 1.26.
+- **One process.** The planner and hnswlib ran interleaved in one process, as in the first run's criteria measurements.
+
+**First test run (planner v1).**
+
 - **Outside load.** The median 5-second sample of CPU used by other Windows processes was 0.18 logical CPUs over the run, and 7% of samples were above 1.0. Seven settings averaged more than 1.0 during their first measurement and were measured again, as D-043 requires: SIFT `range-neg` at 0.2 and 0.5, SIFT `mixed` at 0.005, GloVe `mixed` at 0.02 and 0.05, GloVe `range-rand` at 0.2 and YFCC at 0.0001. The report uses the second measurement. No setting is above the limit in the measurement used; the highest is GloVe `label-rand` at 0.1, at 0.95 CPUs.
 - **Spread between passes.** Each point is the median of 5 timed passes. The median ratio of a point's fastest pass to its slowest is 1.10, and 95% of points are below 2.4. A few points vary far more, mostly on the slow walks that don't reach 0.95; the YFCC 0.1 bucket above is the one case where every method in a setting was affected.
 - **Across processes.** The planner and hnswlib ran interleaved in one process; the other methods ran in a second process over the same graph (D-052). At the 35 settings where the planner sent every query to the exact scan, its QPS should equal the exact scan's. The ratio has a median of 0.98 and lies between 0.84 and 1.23, except at SIFT `mixed` at 0.001 (0.59: 3,224 against 5,449) and GloVe `mixed` at 0.01 (0.63: 564 against 895). Comparisons across the two processes carry an uncertainty of that size. The criteria compare the planner with hnswlib, inside the first process.
 - **What isn't timed.** Allow sets are built before timing and shared by every method, hnswlib's callback included (section 5.5). The headline's end-to-end column adds Lodestone's build time back.
 
 ## Reproduce
+
+Planner v1, the first test run:
 
 ```bash
 cmake -S . -B ~/lodestone-build/p3-bench -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -179,4 +281,22 @@ PYTHONPATH=python python -m lodestone.filter_eval record results/filtered/test -
 PYTHONPATH=python python -m lodestone.filter_eval report results/filtered/test --study filter-test --out results/filtered/test/summary.json
 ```
 
-The sweep needs the datasets from Phase 1, the workloads from `python -m lodestone.filter_workloads`, the YFCC subset from `python -m lodestone.yfcc`, and their ground truth, all under `$LODESTONE_DATA`; [`scripts/filter_sweep.sh`](../../scripts/filter_sweep.sh) lists the steps. ACORN is commit `c259f11` of `stanford-futuredata/ACORN`, built as section 5.6 describes. The sweep takes about 37 hours on this laptop and needs WSL2 for the Windows-side load sampler.
+Planner v2, its calibration, the fit and the second test run:
+
+```bash
+SPLIT=calib STOP_RECALL=0.99 METHODS=exact,probe,traverse2,navigate PER_QUERY=1 \
+  MAX_QUERIES=500 REPEATS=3 MAX_PASS_SECONDS=15 \
+  scripts/filter_sweep.sh results/filtered/calib2
+PYTHONPATH=python python -m lodestone.filter_eval record results/filtered/calib2 --study filter-calib2
+PYTHONPATH=python python -m lodestone.filter_replay results/filtered/calib2 --study filter-calib2-replay \
+  --out results/filtered/calib2/replay.json
+SPLIT=test SAMPLE_SKIP=1000 STOP_RECALL=0.99 METHODS=planner,hnswlib \
+  THRESHOLD_SIFT=2000 PROBE_LIMIT_SIFT=200 NAVIGATE_RATE_SIFT=0.1 \
+  THRESHOLD_GLOVE=5000 PROBE_LIMIT_GLOVE=1000 NAVIGATE_RATE_GLOVE=0.3 \
+  THRESHOLD_YFCC=1000 PROBE_LIMIT_YFCC=50 NAVIGATE_RATE_YFCC=0.5 \
+  scripts/filter_sweep.sh results/filtered/test2
+PYTHONPATH=python python -m lodestone.filter_eval record results/filtered/test2 --study filter-test2
+PYTHONPATH=python python -m lodestone.filter_eval report results/filtered/test2 --study filter-test2 --out results/filtered/test2/summary.json
+```
+
+The sweep needs the datasets from Phase 1, the workloads from `python -m lodestone.filter_workloads`, the YFCC subset from `python -m lodestone.yfcc`, and their ground truth, all under `$LODESTONE_DATA`; [`scripts/filter_sweep.sh`](../../scripts/filter_sweep.sh) lists the steps. ACORN is commit `c259f11` of `stanford-futuredata/ACORN`, built as section 5.6 describes. The first test sweep takes about 37 hours on this laptop, the v2 calibration about 5 and the second test sweep about 11. The sweeps need WSL2 for the Windows-side load sampler.
