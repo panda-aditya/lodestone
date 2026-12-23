@@ -1,0 +1,11 @@
+{
+  "dataset": "sift-128-euclidean",
+  "metric": "l2",
+  "k": 100,
+  "queries": 10000,
+  "identical_lists": 4401,
+  "same_neighbours_tied_ones_in_another_order": 5487,
+  "differ_only_by_near_ties_at_k": 112,
+  "real_disagreements": 0,
+  "disagreeing_queries": []
+}

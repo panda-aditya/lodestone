@@ -10,6 +10,8 @@
 #include <stdexcept>
 #include <vector>
 
+#include "test_util.hpp"
+
 namespace {
 
 using lodestone::Isa;
@@ -115,47 +117,22 @@ TEST(Distance, ScalarReferenceAgreesWithDoublePrecision) {
     }
 }
 
-// A portable input: std::uniform_real_distribution may differ between standard
-// libraries, so the pinned test builds its floats from SplitMix64 bits exactly.
-std::uint64_t splitmix64(std::uint64_t& state) {
-    std::uint64_t z = (state += 0x9E3779B97F4A7C15ull);
-    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
-    z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
-    return z ^ (z >> 31);
-}
-
-float portable_float(std::uint64_t& state) {
-    // 24 random bits give a float in [-1, 1) with no rounding anywhere.
-    const auto m = static_cast<std::int32_t>(splitmix64(state) >> 40);  // [0, 2^24)
-    return std::ldexp(static_cast<float>(m - (1 << 23)), -23);
-}
-
 // The same input must give the same bits on every compiler, standard library
 // and instruction set. CI runs this on GCC and MSVC against one pinned hash.
 TEST(Distance, PinnedHashOfDistancesIsTheSameEverywhere) {
-    std::uint64_t state = 42;
-    std::uint64_t hash = 0xCBF29CE484222325ull;  // FNV-1a
-    auto mix = [&hash](float f) {
-        const std::uint32_t b = bits(f);
-        for (int k = 0; k < 4; ++k) {
-            hash ^= (b >> (8 * k)) & 0xFFu;
-            hash *= 0x100000001B3ull;
-        }
-    };
     for (const Isa isa : supported_isas()) {
         const Kernels k = lodestone::kernels(isa);
-        std::uint64_t isa_state = state;  // each instruction set sees the same input
-        const std::uint64_t isa_hash_before = hash;
+        std::uint64_t state = 42;  // every instruction set sees the same input
+        lodestone::test::Fnv1a hash;
         for (const std::size_t dim : test_dims()) {
             std::vector<float> a(dim);
             std::vector<float> b(dim);
-            for (float& x : a) x = portable_float(isa_state);
-            for (float& x : b) x = portable_float(isa_state);
-            mix(k.l2_squared(a.data(), b.data(), dim));
-            mix(k.inner_product(a.data(), b.data(), dim));
+            for (float& x : a) x = lodestone::test::portable_float(state);
+            for (float& x : b) x = lodestone::test::portable_float(state);
+            hash.add(k.l2_squared(a.data(), b.data(), dim));
+            hash.add(k.inner_product(a.data(), b.data(), dim));
         }
-        EXPECT_EQ(hash, 0x4CDF090CCAAEC215ull) << lodestone::to_string(isa);
-        hash = isa_hash_before;  // every instruction set must produce the same hash
+        EXPECT_EQ(hash.value, 0x4CDF090CCAAEC215ull) << lodestone::to_string(isa);
     }
 }
 

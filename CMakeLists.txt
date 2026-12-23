@@ -68,6 +68,7 @@ add_library(lodestone_core
     src/cpu_features.cpp
     src/distance.cpp
     src/distance_scalar.cpp
+    src/exact_search.cpp
 )
 target_include_directories(lodestone_core PUBLIC include)
 target_link_libraries(lodestone_core PUBLIC lodestone_options)
@@ -91,6 +92,15 @@ target_compile_definitions(lodestone_core PRIVATE
     LODESTONE_BUILD_TYPE="$<IF:$<CONFIG:>,unspecified,$<CONFIG>>"
     LODESTONE_SANITIZER_NAME="${LODESTONE_SANITIZER}"
 )
+
+find_package(Threads REQUIRED)
+target_link_libraries(lodestone_core PUBLIC Threads::Threads)
+
+option(LODESTONE_BUILD_APPS "Build the command-line tools" ON)
+if(LODESTONE_BUILD_APPS)
+    add_executable(lodestone_ground_truth apps/ground_truth.cpp)
+    target_link_libraries(lodestone_ground_truth PRIVATE lodestone_core)
+endif()
 
 if(LODESTONE_BUILD_TESTS)
     enable_testing()

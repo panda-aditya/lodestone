@@ -1,0 +1,11 @@
+{
+  "dataset": "glove-100-angular",
+  "metric": "cosine",
+  "k": 100,
+  "queries": 10000,
+  "identical_lists": 9948,
+  "same_neighbours_tied_ones_in_another_order": 51,
+  "differ_only_by_near_ties_at_k": 1,
+  "real_disagreements": 0,
+  "disagreeing_queries": []
+}
