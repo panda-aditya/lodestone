@@ -37,3 +37,6 @@ dist/
 *.swp
 .DS_Store
 Thumbs.db
+
+# Lock file held while a trial is appended.
+registry/*.lock

@@ -76,6 +76,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the registry check reads the file at the previous commit
 
       - uses: astral-sh/setup-uv@v6
         with:
@@ -95,3 +97,8 @@ jobs:
 
       - name: Tests
         run: uv run pytest -q
+
+      - name: Trial registry is append-only
+        run: uv run python -m lodestone.check_registry --against "${{ github.event.pull_request.base.sha || github.event.before }}"
+        env:
+          PYTHONPATH: python
