@@ -43,5 +43,7 @@ function useMedia(query: string): boolean {
 
 /** Phones and portrait tablets: the charts use fewer, larger pins. */
 export const useNarrow = () => useMedia("(max-width: 759px)");
+/** Upright tablets and small windows: room for all the pins, but not for every label. */
+export const useCompact = () => useMedia("(max-width: 999px)");
 export const useReducedMotion = () => useMedia("(prefers-reduced-motion: reduce)");
 export const useFinePointer = () => useMedia("(pointer: fine)");

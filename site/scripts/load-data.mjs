@@ -137,13 +137,14 @@ function demoOf(meta) {
   const map = readFileSync(path.join(site, "public", "demo", "map.bin"));
   const cell = new Map(Array.from({ length: meta.papers }, (_, c) => [map.readUInt16LE(2 * c), c]));
   const middle = (xs) => xs.sort((a, b) => a - b)[xs.length >> 1];
+  // a phone has room for the first three
   const subjects = {
     "cs.CV": "Computer vision",
-    "quant-ph": "Quantum physics",
     "math.AG": "Algebraic geometry",
+    "astro-ph.GA": "Galaxies",
+    "quant-ph": "Quantum physics",
     "gr-qc": "Gravity",
     "cs.CL": "Language",
-    "astro-ph.GA": "Galaxies",
     "cond-mat.mtrl-sci": "Materials",
     "math.PR": "Probability",
     "cs.CR": "Security",

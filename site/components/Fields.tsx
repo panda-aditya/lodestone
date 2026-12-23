@@ -14,7 +14,7 @@ import PinChart from "./PinChart";
 import type { Cell } from "@/lib/data";
 import { BASE } from "@/lib/engine";
 import { decodeMap, filterShape, outcome, OUT, type PaperField, type PaperMap, paperShape, type PinShape, type Region, RESULT } from "@/lib/pins/shapes";
-import { useNarrow } from "@/lib/pins/support";
+import { useCompact, useNarrow } from "@/lib/pins/support";
 
 function Legend({ children }: { children: ReactNode }) {
   return <p className="cap mb-3 text-[11px] leading-relaxed">{children}</p>;
@@ -125,7 +125,8 @@ export function PapersPlaceholder() {
 
 export function FilterField({ cells }: { cells: Cell[] }) {
   const narrow = useNarrow();
-  const shape = useMemo(() => filterShape(cells, narrow), [cells, narrow]);
+  const compact = useCompact();
+  const shape = useMemo(() => filterShape(cells, narrow, compact), [cells, narrow, compact]);
   const height = narrow ? "330px" : "500px";
   const count = (o: ReturnType<typeof outcome>) => cells.filter((c) => outcome(c) === o).length;
   return (
