@@ -48,6 +48,10 @@ ids, dists = index.search_filtered(queries, 10, 128, attrs, any_of=[3], range=(l
 ids, dists = _core.exact_knn(vectors, queries, _core.Metric.COSINE, k=100)
 index.save("index.lodestone")
 same = _core.HnswIndex.load("index.lodestone")
+
+pq = _core.ProductQuantizer.train(index, m=96, seed=0)  # 96 bytes per vector
+codes = _core.PqIndex(index, pq)  # compact links + codes
+ids, dists = codes.search(queries, k=10, ef=128, rerank=128)  # rerank=0: codes only
 ```
 
 Ids come back as int64 with -1 where a filter left fewer than k matches; distances are
@@ -62,6 +66,11 @@ float32 (squared L2, negated inner product, or 1 - cosine similarity). The type 
 | Embed a BEIR dataset | `python -m lodestone.embed beir scifact` |
 | Retrieval through the engine against exact search | `python -m lodestone.retrieval run scifact` |
 | Table of results | `python -m lodestone.retrieval report` |
-| arXiv 1M: choose papers, embed, exact top-100 | `python -m lodestone.arxiv prepare`, `embed`, `truth` |
+| arXiv 1M: choose papers, embed, exact top-100, filter workloads | `python -m lodestone.arxiv prepare`, `embed`, `truth`, `workloads` |
+| Fine-tune bge-base (the declared grid) | `python -m lodestone.finetune grid` |
+| Embed with the selected checkpoint | `python -m lodestone.embed beir scifact --model $LODESTONE_DATA/models/ft-best --tag ft` |
+| The fine-tune's verdict on the test splits | `python -m lodestone.ft_verdict` |
+| Filters and PQ in the end-to-end loop | `python -m lodestone.e2e filtered trec-covid`, `e2e pq trec-covid`, `e2e report` |
+| PQ against FAISS IVF-PQ (needs `uv sync --group bench`) | `scripts/pq_sweep.sh OUT_DIR`, then `python -m lodestone.pq_bench report OUT_DIR` |
 
 Run them with `PYTHONPATH=python uv run ...` from the repository root.

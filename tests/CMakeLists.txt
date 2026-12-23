@@ -17,6 +17,7 @@ add_executable(lodestone_tests
     exact_search_test.cpp
     filter_test.cpp
     hnsw_test.cpp
+    pq_test.cpp
 )
 target_link_libraries(lodestone_tests PRIVATE lodestone_core GTest::gtest_main)
 target_compile_definitions(lodestone_tests PRIVATE

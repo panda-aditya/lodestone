@@ -31,6 +31,7 @@
 #include "lodestone/exact_search.hpp"
 #include "lodestone/filter.hpp"
 #include "lodestone/hnsw.hpp"
+#include "lodestone/pq.hpp"
 
 namespace py = pybind11;
 using namespace lodestone;
@@ -320,5 +321,69 @@ PYBIND11_MODULE(_core, m) {
         .def("serialize", [](const HnswIndex& s) {
             const std::vector<std::byte> b = s.serialize();
             return py::bytes(reinterpret_cast<const char*>(b.data()), b.size());
+        });
+
+    py::class_<ProductQuantizer>(m, "ProductQuantizer")
+        .def_static(
+            "train",
+            [](const HnswIndex& index, std::uint32_t m_, std::uint32_t iterations,
+               std::uint32_t train_size, std::uint64_t seed, unsigned threads) {
+                py::gil_scoped_release release;
+                return ProductQuantizer::train(index, PqParams{m_, iterations, train_size, seed}, threads);
+            },
+            py::arg("index"), py::arg("m"), py::arg("iterations") = 25, py::arg("train_size") = 100000,
+            py::arg("seed") = 0, py::arg("threads") = 0,
+            "Trains m codebooks of 256 centroids on a seeded sample of the index's vectors.")
+        .def_property_readonly("dim", &ProductQuantizer::dim)
+        .def_property_readonly("m", &ProductQuantizer::m)
+        .def_property_readonly("metric", &ProductQuantizer::metric)
+        .def_property_readonly("centroids",
+                               [](const ProductQuantizer& self) {
+                                   const auto& c = self.centroids();
+                                   py::array_t<float> out(
+                                       {self.m(), ProductQuantizer::kCentroids, self.dsub()});
+                                   std::copy(c.begin(), c.end(), out.mutable_data());
+                                   return out;
+                               })
+        .def("serialize", [](const ProductQuantizer& self) {
+            const auto b = self.serialize();
+            return py::bytes(reinterpret_cast<const char*>(b.data()), b.size());
+        });
+
+    py::class_<PqIndex>(m, "PqIndex")
+        .def(py::init([](const HnswIndex& index, const ProductQuantizer& pq, unsigned threads) {
+                 py::gil_scoped_release release;
+                 return PqIndex(index, pq, threads);
+             }),
+             py::arg("index"), py::arg("pq"), py::arg("threads") = 0,
+             "Copies the graph into compact arrays and encodes every vector.")
+        .def(
+            "search",
+            [](const PqIndex& self, const FloatArray& queries, std::size_t k, std::size_t ef,
+               std::size_t rerank, unsigned threads) {
+                Matrix<float> q = to_matrix(queries, "queries");
+                if (q.cols != self.quantizer().dim()) throw std::invalid_argument("dimension mismatch");
+                Batch out;
+                out.ids.resize(q.rows * k);
+                out.dists.resize(q.rows * k);
+                {
+                    py::gil_scoped_release release;
+                    parallel_for(q.rows, threads, [&](std::size_t i) {
+                        store(out, i, k, self.search(q.row(i), k, ef, rerank));
+                    });
+                }
+                return to_numpy(std::move(out), q.rows, k);
+            },
+            py::arg("queries"), py::arg("k"), py::arg("ef"), py::arg("rerank"), py::arg("threads") = 0,
+            "k-NN on codes; the best `rerank` candidates are re-scored exactly (0: no re-rank).")
+        .def("__len__", &PqIndex::size)
+        .def_property_readonly("search_bytes", &PqIndex::search_bytes)
+        .def_property_readonly("rerank_bytes", &PqIndex::rerank_bytes)
+        .def_property_readonly("codes", [](const PqIndex& self) {
+            const auto c = self.codes();
+            const std::size_t m_ = self.quantizer().m();
+            py::array_t<std::uint8_t> out({self.size(), m_});
+            std::copy(c.begin(), c.end(), out.mutable_data());
+            return out;
         });
 }

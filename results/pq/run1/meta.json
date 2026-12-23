@@ -1,0 +1,11 @@
+{
+  "started_utc": "2026-12-22T07:20:45Z",
+  "cpu": "AMD Ryzen 9 8945HS w/ Radeon 780M Graphics",
+  "kernel": "6.18.33.2-microsoft-standard-WSL2",
+  "battery_status_at_start": "2",
+  "datasets": "sift-128-euclidean glove-100-angular arxiv-1m",
+  "build_cpus": "0,2,4,6,8,10,12,14",
+  "search_cpu": 2,
+  "ended_utc": "2026-12-22T09:16:43Z",
+  "battery_status_at_end": "2"
+}

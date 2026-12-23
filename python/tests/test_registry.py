@@ -113,3 +113,25 @@ def test_old_text_reads_a_committed_file_and_refuses_unknown_revisions(tmp_path:
     with pytest.raises(SystemExit, match="cannot find"):
         old_text("f" * 40, repo=tmp_path)
     assert code_version(tmp_path) == rev
+
+
+def test_code_version_ignores_the_registry_but_not_other_changes(tmp_path: Path) -> None:
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", *args], cwd=tmp_path, capture_output=True, text=True, check=True
+        ).stdout.strip()
+
+    git("init", "-q")
+    git("config", "user.email", "test@example.com")
+    git("config", "user.name", "test")
+    (tmp_path / "registry").mkdir()
+    (tmp_path / "registry" / "trials.jsonl").write_text("one\n", encoding="utf-8")
+    (tmp_path / "code.py").write_text("x = 1\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-q", "-m", "x")
+    rev = git("rev-parse", "HEAD")
+    # Appending a trial is what recording does; it must not make the next one dirty.
+    (tmp_path / "registry" / "trials.jsonl").write_text("one\ntwo\n", encoding="utf-8")
+    assert code_version(tmp_path) == rev
+    (tmp_path / "code.py").write_text("x = 2\n", encoding="utf-8")
+    assert code_version(tmp_path) == rev + "-dirty"

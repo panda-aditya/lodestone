@@ -45,8 +45,10 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <limits>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -56,7 +58,10 @@
 #include <vector>
 
 #if defined(__linux__)
+#include <fcntl.h>
 #include <sched.h>
+#include <sys/mman.h>
+#include <unistd.h>
 #endif
 
 #include "hnswlib_adapter.hpp"
@@ -122,6 +127,7 @@ struct Args {
     // D-052: a method stops climbing ef once a point reaches this recall (0 = never). No
     // reported figure needs a point beyond the first one at or above 0.99.
     double stop_recall = 0.0;
+    double settle_seconds = 0.0;  // idle time between loading and the first timed point (D-078)
 };
 
 Args parse(int argc, char** argv) {
@@ -164,6 +170,7 @@ Args parse(int argc, char** argv) {
         else if (flag == "--max-pass-seconds") a.max_pass_seconds = std::stod(value);
         else if (flag == "--max-queries") a.max_queries = std::stoul(value);
         else if (flag == "--stop-recall") a.stop_recall = std::stod(value);
+        else if (flag == "--settle-seconds") a.settle_seconds = std::stod(value);
         else throw std::invalid_argument("unknown flag " + flag);
     }
     if (a.data.empty() || a.workload.empty()) throw std::invalid_argument("--data and --workload are required");
@@ -233,6 +240,36 @@ void pin_to_cpu(int cpu) {
     if (sched_setaffinity(0, sizeof(set), &set) != 0) throw std::runtime_error("cannot pin to the search CPU");
 #else
     (void)cpu;
+#endif
+}
+
+// Asks the system to forget its cached copy of a file already loaded. An index over
+// 1M x 768 takes 3.3 GB, and a cached copy of its file doubles that; past what the
+// laptop has free, Windows pages WSL2's memory out (D-078).
+void drop_file_cache(const fs::path& path) {
+#if defined(__linux__)
+    const int fd = ::open(path.c_str(), O_RDONLY);
+    if (fd < 0) return;
+    ::posix_fadvise(fd, 0, 0, POSIX_FADV_DONTNEED);
+    ::close(fd);
+#else
+    (void)path;
+#endif
+}
+
+// HnswIndex::load without its private copy of the file: the pages stay the
+// system's to reclaim, so loading fits under a memory cap (D-078).
+lodestone::HnswIndex load_index(const fs::path& path) {
+#if defined(__linux__)
+    const std::size_t size = fs::file_size(path);
+    const int fd = ::open(path.c_str(), O_RDONLY);
+    void* const map = fd < 0 ? MAP_FAILED : ::mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);
+    if (fd >= 0) ::close(fd);
+    if (map == MAP_FAILED) throw std::runtime_error("cannot map " + path.string());
+    const std::unique_ptr<void, std::function<void(void*)>> unmap(map, [size](void* p) { ::munmap(p, size); });
+    return lodestone::HnswIndex::deserialize({static_cast<const std::byte*>(map), size});
+#else
+    return lodestone::HnswIndex::load(path);
 #endif
 }
 
@@ -329,14 +366,19 @@ int run_gt(const Args& a) {
 // ---- search ---------------------------------------------------------------------
 
 int run_search(const Args& a) {
-    const auto base_raw = lodestone::read_fbin(a.data / "base.fbin");
     const auto queries_raw = lodestone::read_fbin(a.data / "query.fbin");
-    auto base = base_raw;
     auto queries = queries_raw;
-    lodestone::prepare_for_metric(a.metric, base);
     lodestone::prepare_for_metric(a.metric, queries);
-    const std::size_t n = base.rows;
-    const std::size_t dim = base.cols;
+    // The indexes keep their own copy of the vectors, so the file is read only
+    // to build one and freed straight after: at 1M x 768 a copy is 3 GB.
+    const auto header = lodestone::read_bin_header(a.data / "base.fbin", sizeof(float));
+    const std::size_t n = header.rows;
+    const std::size_t dim = header.cols;
+    const auto prepared_base = [&] {
+        auto base = lodestone::read_fbin(a.data / "base.fbin");
+        lodestone::prepare_for_metric(a.metric, base);
+        return base;
+    };
     const FilterIndex attrs = load_attributes(a);
     if (attrs.size() != n) throw std::runtime_error("attributes and base differ in size");
 
@@ -362,11 +404,12 @@ int run_search(const Args& a) {
     if (want_ours) {
         const fs::path p = a.data / "filters" / ("index-lodestone-" + tag + ".ldst");
         if (fs::exists(p)) {
-            ours.emplace(lodestone::HnswIndex::load(p));
+            ours.emplace(load_index(p));
+            drop_file_cache(p);
         } else {
             const auto t0 = Clock::now();
             ours.emplace(dim, a.metric, lodestone::HnswParams{a.m, a.ef_construction, a.seed}, n);
-            ours->add_all(base_raw, a.build_threads);
+            ours->add_all(lodestone::read_fbin(a.data / "base.fbin"), a.build_threads);
             std::fprintf(stderr, "lodestone build %.1f s\n", seconds_since(t0));
             ours->save(p);
         }
@@ -376,9 +419,10 @@ int run_search(const Args& a) {
         theirs.emplace(dim, a.metric == Metric::Cosine, n, a.m, a.ef_construction, a.seed);
         if (fs::exists(p)) {
             theirs->load(p, n);
+            drop_file_cache(p);
         } else {
             const auto t0 = Clock::now();
-            theirs->add_all(base.data.data(), n, a.build_threads);
+            theirs->add_all(prepared_base().data.data(), n, a.build_threads);
             std::fprintf(stderr, "hnswlib build %.1f s\n", seconds_since(t0));
             theirs->save(p);
         }
@@ -397,7 +441,7 @@ int run_search(const Args& a) {
             it->second.load(p);
         } else {
             const auto t0 = Clock::now();
-            it->second.add_all(base.data.data(), n, a.build_threads);
+            it->second.add_all(prepared_base().data.data(), n, a.build_threads);
             std::fprintf(stderr, "%s build %.1f s\n", mth.c_str(), seconds_since(t0));
             it->second.save(p);
         }
@@ -409,6 +453,15 @@ int run_search(const Args& a) {
         }
     }
 #endif
+
+    // Results are scored by their own distance to the query, read from whichever
+    // index is loaded (each holds the same bits as the prepared base).
+    std::optional<Matrix<float>> scoring;
+    if (!ours && !theirs) scoring.emplace(prepared_base());
+    const auto stored = [&](std::uint32_t id) -> const float* {
+        if (ours) return ours->vector(id).data();
+        return theirs ? theirs->vector(id) : scoring->row(id).data();
+    };
 
     // Lines of the chosen split, grouped by level.
     std::map<double, std::vector<std::size_t>> by_level;
@@ -446,6 +499,7 @@ int run_search(const Args& a) {
 
     pin_to_cpu(a.search_cpu);
     std::uint64_t checksum = 0;
+    bool settled = false;
     std::ofstream pq;
     if (!a.per_query.empty()) {
         pq.open(a.per_query, std::ios::app);
@@ -635,7 +689,7 @@ int run_search(const Args& a) {
                 for (std::size_t x = 0; x < got[j]; ++x) {
                     const std::uint32_t id = ids[j * a.k + x];
                     if (!allow[j]->test(id)) continue;
-                    hits[j] += lodestone::distance(a.metric, q.data(), base.row(id).data(), dim) <= kth ? 1 : 0;
+                    hits[j] += lodestone::distance(a.metric, q.data(), stored(static_cast<std::uint32_t>(id)), dim) <= kth ? 1 : 0;
                 }
                 total_hits += hits[j];
             }
@@ -693,6 +747,21 @@ int run_search(const Args& a) {
             pq << o.str();
             pq.flush();
         };
+
+        // Untimed: brings every vector back into memory before the warm-up, whose
+        // time decides whether a method stops at --max-pass-seconds (D-078). The wait
+        // keeps the paging that loading causes out of the first point's load samples.
+        if (theirs) checksum += theirs->touch();
+        if (ours) {
+            double sum = 0;
+            for (std::size_t i = 0; i < n; ++i) {
+                const auto v = ours->vector(static_cast<std::uint32_t>(i));
+                sum += static_cast<double>(v.front()) + static_cast<double>(v.back());
+            }
+            checksum += sum > 0 ? 1 : 0;
+        }
+        if (!settled) std::this_thread::sleep_for(std::chrono::duration<double>(a.settle_seconds));
+        settled = true;
 
         for (const auto& mth : once) {
             const std::string t0 = utc_now();

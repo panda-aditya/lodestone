@@ -34,6 +34,10 @@ public:
     std::size_t search_filtered(const float* query, std::size_t k, const lodestone::AllowSet& allow,
                                 std::uint32_t* ids) const;
     [[nodiscard]] std::size_t memory_bytes() const;
+    // The stored vector of row `id`, as add_all was given it.
+    [[nodiscard]] const float* vector(std::uint32_t id) const;
+    // Reads one byte of every page the bottom layer and the vectors occupy.
+    [[nodiscard]] std::uint64_t touch() const;
     void save(const std::filesystem::path& path) const;
     // Replaces the graph with one saved by save(); the space must match.
     void load(const std::filesystem::path& path, std::size_t capacity);

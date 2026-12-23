@@ -487,3 +487,59 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
 - **Question:** How is "nDCG as a function of engine recall and filter selectivity against exact search" (Phase 5) measured?
 - **Answer:** Engine recall: the ef sweep of D-061, for the base and the fine-tuned embeddings. Filter selectivity (`python -m lodestone.e2e filtered`): for s ∈ {0.5, 0.2, 0.1, 0.05, 0.02, 0.01}, a random s of the corpus is allowed (seed 20261222, the same set for every query), judgments are restricted to allowed documents, and queries left with no relevant allowed document are dropped. Three filtered plans at ef = 256 (M = 32, efConstruction = 200) are scored against exact filtered search by paired bootstrap: planner v2 with T = 2,000, K = 200, τ = 0.3 (between its SIFT and GloVe values in D-056, fixed here before any BEIR measurement), the navigate plan forced (hnswlib's filter callback, stock HNSW filtering) and the two-hop traversal forced. Every (dataset, s, plan) is recorded in the registry before it is reported. TREC-COVID, the largest corpus (171k documents), is the headline; SciFact and NFCorpus are reported too.
 - **Reason:** This turns Phase 3's recall result into the question a user asks: how much retrieval quality does a filter cost, with Lodestone and with stock HNSW? Random filters keep the comparison clean (any correlation between filter and relevance would change the exact baseline too, which is the same for all three plans).
+
+### D-067: Product quantization: what is built and how it is measured
+- **Date:** 2026-12-21
+- **Question:** How does Phase 6 build PQ into the engine (D-028), and how is its memory against recall measured against FAISS IVF-PQ?
+- **Answer:**
+  - **Engine.** `ProductQuantizer`: m sub-quantizers of 256 centroids (one byte each), trained by Lloyd's k-means (25 iterations) on a seeded sample of 100,000 of the index's own vectors (unit length for cosine), with deterministic initialisation, sums and tie-breaking, so the codebooks are the same for any thread count. `PqIndex` copies an HNSW graph into compact arrays (links, codes, codebooks) and keeps the full vectors apart in a re-rank store. Search walks the graph with asymmetric distances (one m x 256 table per query), then re-scores the best `rerank` candidates of the beam exactly.
+  - **Graph.** One HNSW graph per dataset: M = 16, efConstruction = 200, seed 0, built with 8 threads (D-015: parallel builds are not hash-pinned). Full-precision search on the same graph is the reference curve, so the cost of the codes is separated from the cost of the graph.
+  - **Settings.** m: SIFT 16, 32, 64 (8, 4, 2 dimensions per sub-quantizer); GloVe 10, 20, 50; arXiv 48, 96, 192. ef in {10, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512}; rerank 0 (codes only) and rerank = ef (the whole beam).
+  - **Baseline.** FAISS IVF-PQ (`faiss-cpu` from PyPI, pinned in uv.lock), nlist = 4,096, residual encoding, 8 bits, the same m and the same 100,000 training vectors; nprobe in {1, 2, 4, ..., 512}; without and with an exact re-rank of 10k candidates (`IndexRefineFlat`, k_factor 10). Cosine sets are searched as inner product on unit vectors.
+  - **Measurement.** Recall@10 against the exact top 10 over all 10,000 queries, single thread on one pinned core (taskset; FAISS with `omp_set_num_threads(1)`), median of 3 passes, laptop idle on AC, outside load sampled as in D-043 with settings over 1.0 CPU re-measured. Memory is counted from the data structures: bytes a search keeps resident (links + codes + codebooks; IVF-PQ: codes + ids + coarse centroids + codebooks) and, separately, the re-rank store (full vectors).
+  - **No pass/fail.** The result is the curves; the README states at a few recall levels how many bytes per vector and what QPS each method needs.
+- **Reason:** It separates the three costs a reader cares about (graph, codes, re-rank), compares with the standard compressed index on its own terms, and uses only free, pinned software.
+
+### D-068: The registry's own file does not make a code version dirty
+- **Date:** 2026-12-21
+- **Question:** A run that records several trials (the BEIR baselines record one per ef) marked every trial after its first `-dirty`, because the registry file it had just appended to was an uncommitted change. How is that fixed, and what about the trials already recorded?
+- **Answer:** `code_version()` now leaves `registry/trials.jsonl` out of its check; any other uncommitted change to a tracked file still marks the version dirty. The registry is append-only, so the trials already recorded keep their marks. Of the BEIR baseline trials (seq 14836 to 14860), only the first, beir-base-scifact-exact, carries a clean commit; the others are marked `-dirty` because of the registry file alone, and ran the commit they name. The fine-tuning grid (from seq 14861) was started at 6eeb5cc with the old check and keeps it until it ends, so its trials carry `-dirty` too: from the registry file, and for the first of them also from engine and build files edited for Phase 6 while it trained, which the training does not import. Its training code is unchanged at the commit named.
+- **Reason:** A version label that is wrong for most trials is worse than none; the fix keeps the label meaningful without rewriting history.
+
+### D-069: Product quantization in the end-to-end loop
+- **Date:** 2026-12-21
+- **Question:** How is PQ's effect on retrieval quality measured (Phase 6, the last row of the PLAN's Phase 6)?
+- **Answer:** On each BEIR test split, the graph of D-061 (M = 32, efConstruction = 200, seed 0, single-threaded build) is searched on PQ codes at ef = 256 with m ∈ {48, 96, 192} (16, 8 and 4 dimensions per sub-quantizer; 48 to 192 bytes per document against 3,072 for the floats), codebooks trained as in D-067 (on the whole corpus where it has fewer than 100,000 documents), with no re-rank and with an exact re-rank of the whole beam. nDCG@10 and recall@100 of the top 100 are compared with exact search by paired bootstrap (D-059); every setting is recorded in the registry. Run for the base and the fine-tuned embeddings. No pass/fail: the table states the cost.
+- **Reason:** It asks of PQ the question D-061 asked of the graph: what does the approximation cost the person searching?
+
+### D-070: Shorter timed passes for the slow PQ settings
+- **Date:** 2026-12-22
+- **Question:** D-067 times three passes over all 10,000 queries at every setting. The slowest settings (IVF-PQ at nprobe 512 on arXiv above all) would take minutes a pass and most of the sweep. Can that be shortened without weakening the result?
+- **Answer:** Changed before any setting was measured. Recall is still scored on all 10,000 queries, in an untimed search on several threads (neither library's results depend on the thread count). The single-thread speed is still the median of three passes, but a setting whose first 1,000 queries alone take a second or more is timed on those 1,000 queries instead of all 10,000. The rule is the same for every method, and each point records how many queries were timed (`timed_queries`). The rest of D-067 stands.
+- **Reason:** Recall keeps its full precision, and a timed pass on a slow setting still lasts about a second or more, far above the timer's noise.
+
+### D-071: How the arXiv filters of D-063 are measured
+- **Date:** 2026-12-22
+- **Question:** With which planner parameters, against what, and on which queries is filtered search measured on arXiv's own categories and dates?
+- **Answer:** Fixed before the set was embedded:
+  - **Planner v2 with the parameters of D-066** (T = 2,000, K = 200, tau = 0.3), not fitted to arXiv. The calibration split is left unused.
+  - **Against hnswlib's filter callback**, interleaved in one process on the same allow sets, on graphs with M = 32 and efConstruction = 200, as in `docs/FILTERED_SEARCH.md` section 5.
+  - **Queries:** test split only (queries 5,000 to 9,999), up to 500 per cell by D-048's hash order; three timed passes after the warm-up; stop at recall 0.99 (D-052); a 30 s cap per pass. Outside load is sampled and flagged cells are measured again (D-043).
+  - **No pass bar**, as for YFCC: the result is QPS at recall@10 0.95 per workload and selectivity level, and which settings never reach it. A level with few queries (rare categories) is reported with its count.
+- **Reason:** It asks how the planner does on a new, 768-dimensional set without tuning, which is how someone else would first use it. A smaller sample than Phase 3's keeps four workloads at up to nine levels each to a few hours on one laptop.
+
+### D-078: The arXiv filter sweep is measured again, one index in memory at a time
+- **Date:** 2026-12-22
+- **Question:** The first arXiv filter run (study `filter-arxiv`) reported Lodestone scanning 1,160 vectors at 9.9 QPS on `date-rand` and at 1,636 QPS on `date-own`. What went wrong, and how is it measured instead?
+- **Answer:** Amends D-071; its planner parameters, queries, levels and stopping rules are unchanged.
+  - **Cause.** Two 3.3 GB indexes, a second copy of each while loading, and the cached files took WSL2 to its 12 GB limit on a laptop with 15.2 GB. Windows moved WSL2's memory to its compressed store, and a distance took 50 to 230 µs in the affected settings instead of 0.45. WSL2's own counters and the outside CPU load showed nothing. A trial of two of the settings on calibration queries reproduced it, with Windows reading back 5,000 to 50,000 pages a second and 10 GB in its compressed store. The run is invalid for both libraries. Its lines stay in `results/filtered/arxiv-paged/` and in the registry, and none of its figures are reported.
+  - **One index at a time.** Each level is measured by one process per library, in alternating order (planner then hnswlib, then hnswlib then planner), each under a 5 GB memory cap that stops the file cache from growing. This gives up D-043's interleaving of passes; drift is shared only from level to level.
+  - **An untimed read of the whole index** comes before the warm-up, so a cold start can't trip the 30 s cap.
+  - **Paging is logged** beside outside load, and a setting with a mean above 2,000 pages a second read back is measured again. In a trial on calibration queries, settings that ran at normal speed averaged up to about 1,200, and paged ones 5,000 to 50,000.
+- **Reason:** The two libraries can't share this laptop's memory at 1M x 768, and a comparison made while one of them is paged out says nothing about either. The earlier sweeps are not affected: SIFT, GloVe and YFCC indexes are under 1 GB each, and the arXiv compression sweep held one index at a time, with speeds that change smoothly from one setting to the next.
+
+### D-079: When an arXiv filter cell is measured again
+- **Date:** 2026-12-22
+- **Question:** In the sweep of D-078, two of hnswlib's three passes at ef 10 on `date-own` 5% were slow, so its median was 403 QPS against 637 for its fastest pass, and slower than ef 16. The paging check did not flag the cell. Is the rule right?
+- **Answer:** No. It averaged the page-in rate over both libraries, although each now runs in its own process. In runs that log paging, a cell is measured again, for both libraries, when either library's own mean is above 2,000 pages a second, or when any point's median is below 80% of its fastest pass. This was decided after seeing the results. It adds two cells, `date-own` at 20% and 5%, to the one already measured again (`cat-rand` 1%). As in D-043, the second measurement is the one used, whichever library it favours, and both are in the registry. The sweep's own check then measured `date-own` 20% a third time, because one of hnswlib's points there (ef 10, at recall 0.88) was slow again; that measurement is not used.
+- **Reason:** The disturbed point understates the baseline, and a comparison should not gain from that. A median of three only protects against one slow pass.

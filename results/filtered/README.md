@@ -1,6 +1,6 @@
 # Filtered search: results
 
-Lodestone's filtered search measured against hnswlib v0.8.0's filter callback, the ACORN authors' code and Lodestone's own parts, on SIFT-1M and GloVe-100 with synthetic filters and on a 1M subset of YFCC with its real tags. The protocol, fixed before any test query was searched, is [`docs/FILTERED_SEARCH.md`](../../docs/FILTERED_SEARCH.md) section 5, with D-048 to D-052. Every point here is in [`registry/trials.jsonl`](../../registry/trials.jsonl).
+Lodestone's filtered search measured against hnswlib v0.8.0's filter callback, the ACORN authors' code and Lodestone's own parts, on SIFT-1M and GloVe-100 with synthetic filters, on a 1M subset of YFCC with its real tags, and on 1M arXiv abstracts with their own categories and dates. The protocol, fixed before any test query was searched, is [`docs/FILTERED_SEARCH.md`](../../docs/FILTERED_SEARCH.md) section 5, with D-048 to D-052. Every point here is in [`registry/trials.jsonl`](../../registry/trials.jsonl).
 
 Lodestone's method is a planner, and there are two versions of it.
 
@@ -24,8 +24,10 @@ v1 was judged on the first test run and failed criterion 2. v2 was judged on a s
 | Test, v1 | [`test/`](test/) | test split, lines ranked 1–1,000 by the D-048 hash | every method under D-052's scope; v1's criteria are judged here | `filter-test`, `filter-test-remeasure` |
 | Calibration, v2 | [`calib2/`](calib2/) | calibration split | exact scan, probe, `traverse2` and `navigate` per query at every level, replayed to fit T, K and τ | `filter-calib2`, `filter-calib2-replay` |
 | Test, v2 | [`test2/`](test2/) | test split, lines ranked 1,001–2,000 | planner v2 and hnswlib at every level; v2's criteria are judged here | `filter-test2` |
+| arXiv, v2 | [`arxiv/`](arxiv/) | test split, up to 500 per setting | planner v2, not tuned for arXiv, and hnswlib; no pass bar (D-071, D-078) | `filter-arxiv2`, `filter-arxiv2-remeasure` |
+| arXiv, set aside | [`arxiv-paged/`](arxiv-paged/) | the same | invalid: Windows paged WSL2's memory out while it ran (D-078). No figure from it is used | `filter-arxiv` |
 
-Both test runs used 1,000 test queries per cell, M 32, efConstruction 200, 5 timed passes and single-threaded search on a pinned core, with the methods interleaved and outside load logged (D-043), on AC power with the Ultimate Performance power plan. The v1 run used commit `848dda9` and ran between 2026-12-17 22:53 and 2026-12-19 12:33 UTC. The v2 run used commit `ff38fe8` and ran between 2026-12-20 11:37 and 22:56 UTC. Raw lines, load logs and session times are in each run's directory; the reports are [`test/summary.json`](test/summary.json) and [`test2/summary.json`](test2/summary.json).
+The two test runs on SIFT, GloVe and YFCC used 1,000 test queries per cell, M 32, efConstruction 200, 5 timed passes and single-threaded search on a pinned core, with the methods interleaved and outside load logged (D-043), on AC power with the Ultimate Performance power plan. The v1 run used commit `848dda9` and ran between 2026-12-17 22:53 and 2026-12-19 12:33 UTC. The v2 run used commit `ff38fe8` and ran between 2026-12-20 11:37 and 22:56 UTC. Raw lines, load logs and session times are in each run's directory; the reports are [`test/summary.json`](test/summary.json) and [`test2/summary.json`](test2/summary.json).
 
 ## Verdict
 
@@ -121,6 +123,65 @@ Each row is a bucket of actual selectivity over YFCC test queries (lines ranked 
 - v2 is faster than v1 at the 0.002 and 0.005 buckets (2,192 against 1,792, and 1,528 against 803). There v1 sent every query to the exact scan (T = 10,002), and v2 sends 24% and 72% of them to `traverse2`. From 0.01 up, both versions walk nearly every query with `traverse2`, and v2 navigates at most 2%: YFCC's τ is 0.5, and the probe rarely sees that many passing neighbours. The two runs searched different queries.
 - The 0.1 bucket was measured normally in this run: hnswlib at 3,628 QPS, against 142 in the first run's disturbed measurement.
 - Building the allow set from YFCC's tags cost 0.18 to 3.4 ms per query in this run, more than the search in every bucket. hnswlib read the same prebuilt allow set; see the first run's notes below.
+
+## arXiv 1M: planner v2 without tuning
+
+One million arXiv abstracts embedded with bge-base-en-v1.5 (768 dimensions, cosine), searched with paper titles and filtered by the papers' own categories and dates (D-062, D-063). Planner v2 ran with the parameters D-066 fixed before the set was embedded, T = 2,000, K = 200 and τ = 0.3. They were not fitted to arXiv. There is no pass bar (D-071).
+
+- `cat-own`: the query paper's own primary category, so passing papers tend to be near the query.
+- `cat-rand`: a category drawn at random, so they tend to be far from it.
+- `date-own`: a window of dates around the query paper's own.
+- `date-rand`: a window at a random position.
+
+A bucket is a query's actual selectivity, as for YFCC. The last column is the share of queries sent to each plan at ef 10. QPS is at recall@10 0.95; where the smallest ef, 10, already exceeds 0.95, it is the QPS at that ef.
+
+| Workload | Bucket | Queries | Passing (mean) | Lodestone QPS | hnswlib QPS | Ratio | Best recall, L / h | Scan / navigate / `traverse2` |
+|---|---:|---:|---:|---:|---:|---:|---|---|
+| `cat-own` | 0.05 | 500 | 67,481 | 1,085 | 1,064 | 1.02× | 0.993 / 0.992 | 2% / 75% / 23% |
+| `cat-own` | 0.02 | 500 | 29,348 | 997 | 798 | 1.25× | 0.992 / 0.990 | 5% / 59% / 37% |
+| `cat-own` | 0.01 | 500 | 15,783 | 817 | 594 | 1.37× | 0.992 / 0.992 | 13% / 53% / 34% |
+| `cat-own` | 0.005 | 500 | 8,162 | 841 | 540 | 1.56× | 0.993 / 0.994 | 24% / 30% / 46% |
+| `cat-own` | 0.002 | 348 | 3,597 | 969 | 375 | 2.58× | 0.991 / 0.995 | 51% / 17% / 32% |
+| `cat-own` | 0.001 | 78 | 1,562 | 1,409 | 180 | 7.81× | 1.000 / 0.997 | 100% / 0% / 0% |
+| `cat-own` | 0.0005 | 25 | 782 | 2,622 | 115 | 22.80× | 1.000 / 0.996 | 100% / 0% / 0% |
+| `cat-own` | 0.0002 | 9 | 385 | 16,356 | 64 | 257.58× | 1.000 / 1.000 | 100% / 0% / 0% |
+| `cat-own` | 0.0001 | 1 | 199 | 35,737 | 1,254 | 28.49× | 1.000 / 1.000 | 100% / 0% / 0% |
+| `cat-own` | 0.00001 | 3 | 68 | 65,324 | 10 | 6,342.13× | 1.000 / 1.000 | 100% / 0% / 0% |
+| `cat-rand` | 0.05 | 150 | 66,910 | 153 | 21 | 7.24× | 0.992 / 0.993 | 36% / 7% / 57% |
+| `cat-rand` | 0.02 | 500 | 27,966 | 130 | stopped | – | 0.991 / 0.918 | 74% / 2% / 24% |
+| `cat-rand` | 0.01 | 500 | 15,511 | 176 | stopped | – | 0.992 / 0.937 | 87% / 1% / 12% |
+| `cat-rand` | 0.005 | 500 | 7,786 | 302 | stopped | – | 0.993 / 0.946 | 94% / 1% / 6% |
+| `cat-rand` | 0.002 | 500 | 3,341 | 592 | 7.0 | 84.54× | 0.996 / 0.964 | 99% / 0% / 1% |
+| `cat-rand` | 0.001 | 454 | 1,501 | 1,434 | 5.2 | 275.77× | 1.000 / 0.966 | 100% / 0% / 0% |
+| `cat-rand` | 0.0005 | 468 | 729 | 2,996 | 4.5 | 665.78× | 1.000 / 0.975 | 100% / 0% / 0% |
+| `cat-rand` | 0.0002 | 164 | 390 | 11,417 | 2.5 | 4,566.64× | 1.000 / 0.977 | 100% / 0% / 0% |
+| `cat-rand` | 0.0001 | 86 | 175 | 47,540 | 3.5 | 13,582.97× | 1.000 / 0.995 | 100% / 0% / 0% |
+| `cat-rand` | 0.00001 | 247 | 56 | 75,000 | 1.5 | 49,999.87× | 1.000 / 0.997 | 100% / 0% / 0% |
+| `date-own` | 0.5 | 500 | 500,127 | 1,713 | 1,602 | 1.07× | 0.992 / 0.992 | 0% / 95% / 5% |
+| `date-own` | 0.2 | 500 | 200,126 | 1,099 | 1,140 | 0.96× | 0.992 / 0.994 | 0% / 31% / 69% |
+| `date-own` | 0.1 | 500 | 100,157 | 1,083 | 788 | 1.37× | 0.991 / 0.993 | 0% / 6% / 94% |
+| `date-own` | 0.05 | 500 | 50,153 | 1,066 | 661 | 1.61× | 0.993 / 0.990 | 1% / 0% / 99% |
+| `date-own` | 0.02 | 500 | 20,145 | 610 | 303 | 2.01× | 0.992 / 0.994 | 7% / 0% / 93% |
+| `date-own` | 0.01 | 500 | 10,154 | 303 | 200 | 1.51× | 0.992 / 0.993 | 72% / 0% / 28% |
+| `date-own` | 0.005 | 500 | 5,168 | 400 | 118 | 3.38× | 0.999 / 0.992 | 99% / 0% / 1% |
+| `date-own` | 0.002 | 500 | 2,164 | 876 | 56 | 15.73× | 1.000 / 0.996 | 100% / 0% / 0% |
+| `date-own` | 0.001 | 500 | 1,166 | 1,598 | 34 | 47.28× | 1.000 / 0.992 | 100% / 0% / 0% |
+| `date-rand` | 0.5 | 500 | 500,113 | 1,498 | 1,205 | 1.24× | 0.992 / 0.991 | 0% / 85% / 15% |
+| `date-rand` | 0.2 | 500 | 200,137 | 885 | 476 | 1.86× | 0.991 / 0.993 | 0% / 15% / 85% |
+| `date-rand` | 0.1 | 500 | 100,154 | 951 | 305 | 3.11× | 0.992 / 0.991 | 0% / 2% / 98% |
+| `date-rand` | 0.05 | 500 | 50,167 | 742 | 264 | 2.81× | 0.994 / 0.990 | 3% / 0% / 97% |
+| `date-rand` | 0.02 | 500 | 20,153 | 438 | 142 | 3.10× | 0.994 / 0.993 | 19% / 0% / 81% |
+| `date-rand` | 0.01 | 500 | 10,172 | 255 | 92 | 2.77× | 0.990 / 0.993 | 86% / 0% / 14% |
+| `date-rand` | 0.005 | 500 | 5,167 | 394 | 59 | 6.66× | 0.999 / 0.994 | 99% / 0% / 1% |
+| `date-rand` | 0.002 | 500 | 2,153 | 817 | 31 | 26.02× | 1.000 / 0.995 | 100% / 0% / 0% |
+| `date-rand` | 0.001 | 500 | 1,160 | 1,634 | 22 | 75.99× | 1.000 / 0.997 | 100% / 0% / 0% |
+
+- **Coverage.** Lodestone reaches 0.95 at all 38 settings. hnswlib reaches it at 35. At the other three, `cat-rand` 0.02, 0.01 and 0.005, "stopped" means that its first point, ef 10, already took more than the 30 s allowed for a pass, at recall 0.918, 0.937 and 0.946 and 16, 13 and 9.5 QPS. A larger ef would probably reach 0.95, more slowly still, so these are limits of the time allowed and not of its recall.
+- **Speed.** Lodestone is faster at 34 of the 35 settings where both reach 0.95. hnswlib is faster at `date-own` 0.2, by 4%. That setting, `cat-own` 0.05 (1.02×) and `date-own` 0.5 (1.07×) are best read as ties: leaving out the disturbed hnswlib point described in the measurement notes, QPS at 0.95 moved by up to 10% between two measurements of the same setting.
+- **Where the gap comes from.** At 0.2% passing and below, nearly every query is scanned exactly (99% or more, except on `cat-own` 0.002) and the ratio grows as fewer vectors pass. On `cat-rand` it is large at every level. hnswlib's walk can't stop until it holds ef passing papers, and papers from an unrelated field are far from where the search starts.
+- **The weak spot is around 1% passing on the date filters.** Lodestone's QPS falls to 303 and 255 there, lower than at the buckets on either side. The probe sends 72% and 86% of these queries to an exact scan of about 10,000 vectors, which costs roughly 4.5 ms at 768 dimensions. Parameters fitted to arXiv might do better; that was not tried.
+- **Small buckets.** `cat-own` has 78, 25, 9, 1 and 3 test queries in its last five buckets, and `cat-rand` 0.0001 has 86. Their figures are listed for completeness and are not evidence of much.
+- **Allow sets** took 39 to 347 µs per query to build, and are not in the QPS of either library.
 
 ## Planner v1: the first test run
 
@@ -247,10 +308,18 @@ On-disk size of each graph; for Lodestone and hnswlib this includes the vectors.
 | SIFT-1M | 741 MiB | 752 MiB | 974 MiB | 931 MiB |
 | GloVe-100 | 751 MiB | 763 MiB | 1,027 MiB | 975 MiB |
 | YFCC 1M | 985 MiB | 996 MiB | 1,218 MiB | 1,175 MiB |
+| arXiv 1M | 3,183 MiB | 3,193 MiB | not measured | not measured |
 
 The allow set is a bitset of N bits per query, 122 KiB at N = 1M, built before the search and freed after it.
 
 ## Measurement notes
+
+**arXiv run (planner v2).** Commit `6a597ba`, with two settings measured again at `9cd94f6`, on 2026-12-22 between 13:45 and 15:10 UTC. Three timed passes, up to 500 queries per setting, a 30 s cap per pass.
+
+- **One index in memory at a time.** Two 3.2 GiB indexes don't fit beside each other on this laptop without Windows paging them out, which spoiled the first run. Each setting was measured by one process per library, in alternating order, so the passes are not interleaved as they are in the other runs (D-078).
+- **Outside load and paging.** The median sample of outside load was 0.11 logical CPUs, and 7 of 952 samples were above 1.0. No setting was above that limit. Three settings were measured again and the second measurement is used: `cat-rand` 0.01 for paging, and `date-own` 0.2 and 0.05 under the rule of D-079, which was added after the results were seen because a disturbed hnswlib point at `date-own` 0.05 understated it (488 QPS at recall 0.95, 661 when measured again).
+- **One setting is still flagged.** `date-own` 0.2 saw paging in its second measurement too. The first gave Lodestone 1,217 QPS against 1,129, the second 1,099 against 1,140.
+- **Spread between passes.** The median ratio of a point's fastest pass to its slowest is 1.03, and 95% of points are below 1.16. Nine hnswlib points passed the 30 s cap and have a single pass.
 
 **Second test run (planner v2).**
 
@@ -266,6 +335,17 @@ The allow set is a bitset of N bits per query, 122 KiB at N = 1M, built before t
 - **What isn't timed.** Allow sets are built before timing and shared by every method, hnswlib's callback included (section 5.5). The headline's end-to-end column adds Lodestone's build time back.
 
 ## Reproduce
+
+arXiv, planner v2 (about 80 minutes; needs the embeddings from `python -m lodestone.arxiv`):
+
+```bash
+ONE_AT_A_TIME=1 SPLIT=test STOP_RECALL=0.99 METHODS=planner,hnswlib DATASETS=arxiv-1m \
+  MAX_QUERIES=500 REPEATS=3 MAX_PASS_SECONDS=30 \
+  THRESHOLD_ARXIV=2000 PROBE_LIMIT_ARXIV=200 NAVIGATE_RATE_ARXIV=0.3 \
+  scripts/filter_sweep.sh results/filtered/arxiv
+PYTHONPATH=python python -m lodestone.filter_eval record results/filtered/arxiv --study filter-arxiv2
+PYTHONPATH=python python -m lodestone.filter_eval report results/filtered/arxiv --study filter-arxiv2 --out results/filtered/arxiv/summary.json
+```
 
 Planner v1, the first test run:
 

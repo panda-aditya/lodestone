@@ -32,6 +32,8 @@ from lodestone.hnsw_repro import (
     Point,
     load_during,
     load_samples,
+    paging_during,
+    paging_samples,
     pareto,
     parse_utc,
     qps_at,
@@ -40,6 +42,7 @@ from lodestone.registry import Registry
 
 TARGETS = (0.90, 0.95, 0.99)
 BAR = 0.95  # criteria 1 and 2 are judged at recall 0.95
+SLOW_MEDIAN = 0.8  # D-079: a median under this share of the fastest pass is measured again
 CRITERIA_DATASETS = ("sift-128-euclidean", "glove-100-angular")
 HEADLINE = (
     ("sift-128-euclidean", "label-rand", 0.01),
@@ -87,12 +90,36 @@ def windows(rows: list[dict[str, Any]]) -> dict[Cell, tuple[Any, Any]]:
     return out
 
 
+def paging_of(paging: list[Any], rows: list[dict[str, Any]], key: Cell) -> dict[str, Any] | None:
+    """Paging while a cell's points were measured, for the method that had the most of it.
+
+    Each method runs in its own process (D-078), so one can be paged while the other is
+    not, and between the two an index is loading, which is not part of any point."""
+    spans = defaultdict(set)
+    for r in rows:
+        if cell(r) == key:
+            spans[r["method"]].add((parse_utc(r["utc_start"]), parse_utc(r["utc_end"])))
+    found = [p for s in spans.values() if (p := paging_during(paging, sorted(s)))]
+    return max(found, key=lambda p: float(p["mean"]), default=None)
+
+
+def slow_median(rows: list[dict[str, Any]], key: Cell) -> bool:
+    """Whether some point's median pass is under SLOW_MEDIAN of its fastest: most of its
+    passes were disturbed, so the median does not protect it (D-079)."""
+    return any(cell(r) == key and r["qps_median"] < SLOW_MEDIAN * r["qps_max"] for r in rows)
+
+
 def flagged(raw: Path) -> list[Cell]:
     samples = load_samples(raw)
+    paging = paging_samples(raw)
     out = []
-    for key, (start, end) in sorted(windows(load_points(raw)).items()):
+    rows = load_points(raw)
+    for key, (start, end) in sorted(windows(rows).items()):
         load = load_during(samples, start, end)
-        if load is not None and load["flagged"]:
+        # Paging and slow medians are checked in the runs that log paging, from D-078 on.
+        paged = paging_of(paging, rows, key)
+        slow = bool(paging) and slow_median(rows, key)
+        if (load and load["flagged"]) or (paged and paged["flagged"]) or slow:
             out.append(key)
     return out
 
@@ -155,6 +182,9 @@ def record(raw: Path, study: str, code_version: str | None, registry: Registry) 
     for rows, name in batches(raw, study):
         for row in rows:
             config, metrics = trial(row, name)
+            before = registry.latest_for(config)
+            if before is not None and before.metrics == metrics:
+                continue  # recorded before cells were added to RUN/remeasure/
             registry.record_run(f"{name}/{row['method']}", config, metrics, code_version=version)
             n += 1
     return n
@@ -265,7 +295,12 @@ def calibrate(rows: list[dict[str, Any]]) -> dict[str, Any]:
 # ---- Report (section 5.7) -------------------------------------------------------------------
 
 
-def report(rows: list[dict[str, Any]], samples: list[Any], remeasured: set[Cell]) -> dict[str, Any]:
+def report(
+    rows: list[dict[str, Any]],
+    samples: list[Any],
+    remeasured: set[Cell],
+    paging: list[Any] | None = None,
+) -> dict[str, Any]:
     c = curves(rows)
     win = windows(rows)
     cells = sorted({k[0] for k in c})
@@ -280,6 +315,9 @@ def report(rows: list[dict[str, Any]], samples: list[Any], remeasured: set[Cell]
             "load": load,
             "methods": {},
         }
+        if paging:  # logged since D-078
+            entry["paging"] = paging_of(paging, rows, cl)
+            entry["slow_median"] = slow_median(rows, cl)
         for (key, method), cv in c.items():
             if key == cl:
                 entry["methods"][method] = {
@@ -293,6 +331,8 @@ def report(rows: list[dict[str, Any]], samples: list[Any], remeasured: set[Cell]
         table.append(entry)
 
     bar = f"{BAR:.2f}"
+    # YFCC and arXiv have no pass bar (sections 5.3 and D-071): with only those, not judged.
+    judged = any(e["dataset"] in CRITERIA_DATASETS for e in table)
     coverage_fail = []
     speed_fail = []
     for e in table:
@@ -336,19 +376,27 @@ def report(rows: list[dict[str, Any]], samples: list[Any], remeasured: set[Cell]
     return {
         "bar": BAR,
         "load_limit": LOAD_LIMIT,
-        "criterion_1_coverage": {"passes": not coverage_fail, "failures": coverage_fail},
-        "criterion_2_against_hnswlib": {"passes": not speed_fail, "failures": speed_fail},
+        "criterion_1_coverage": {
+            "passes": not coverage_fail if judged else None,
+            "failures": coverage_fail,
+        },
+        "criterion_2_against_hnswlib": {
+            "passes": not speed_fail if judged else None,
+            "failures": speed_fail,
+        },
         "headline": headline,
         "still_flagged": [
             [e["dataset"], e["workload"], e["level"]]
             for e in table
-            if e["load"] and e["load"]["flagged"]
+            if any(e.get(k) and e[k]["flagged"] for k in ("load", "paging")) or e.get("slow_median")
         ],
         "cells": table,
     }
 
 
-def verdict(passes: bool) -> str:
+def verdict(passes: bool | None) -> str:
+    if passes is None:
+        return "not judged"
     return "pass" if passes else "FAIL"
 
 
@@ -381,7 +429,7 @@ def main(argv: list[str] | None = None) -> int:
     result = (
         calibrate(rows)
         if args.command == "calibrate"
-        else report(rows, load_samples(args.raw), remeasured)
+        else report(rows, load_samples(args.raw), remeasured, paging_samples(args.raw))
     )
     text = json.dumps(result, indent=2) + "\n"
     if args.out:

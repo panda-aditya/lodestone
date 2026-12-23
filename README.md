@@ -4,7 +4,7 @@ A vector search engine in C++20 with a Python retrieval layer. It is built to an
 
 ## Status
 
-Phases 1 to 3 of 8 are complete. Phase 1 covers the build, CI, distance kernels, dataset tooling, exact search and the trial registry. Phase 2 covers the HNSW index and its comparison with hnswlib, which passed. Phase 3 covers filtered search and its pre-declared evaluation. Two versions of the filtered-search planner each met one of its two pass criteria and failed the other; the second fails it at 15 settings where the first failed at 36. The plan is in [`docs/PLAN.md`](docs/PLAN.md) and every decision behind it, with its reason, in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+Phases 1 to 6 of 8 are complete. Phase 1 covers the build, CI, distance kernels, dataset tooling, exact search and the trial registry. Phase 2 covers the HNSW index and its comparison with hnswlib, which passed. Phase 3 covers filtered search and its pre-declared evaluation. Two versions of the filtered-search planner each met one of its two pass criteria and failed the other; the second fails it at 15 settings where the first failed at 36. Phase 4 covers the Python bindings, local embeddings and retrieval quality on three BEIR test sets, which passed its criterion. Phase 5 covers a fine-tuned embedding model, which failed its pass bar, and the end-to-end cost of filters and compression. Phase 6 covers product quantization, measured against FAISS IVF-PQ with no pass bar. The plan is in [`docs/PLAN.md`](docs/PLAN.md) and every decision behind it, with its reason, in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## What's here
 
@@ -16,13 +16,19 @@ Phases 1 to 3 of 8 are complete. Phase 1 covers the build, CI, distance kernels,
 | Binary file I/O | BigANN `.fbin`, `.u8bin` and `.ibin` in C++ and Python, sizes checked against headers |
 | `lodestone.datasets` | Downloads the ANN-benchmarks SIFT-128 and GloVe-100 sets, checks them against pinned SHA-256 digests and converts them |
 | `lodestone.gt_check` | Compares Lodestone's exact neighbours with the ones ANN-benchmarks ships |
-| Trial registry | `registry/trials.jsonl`: every configuration tried, hash-chained and append-only, recorded before its result is used |
+| Trial registry | `registry/trials.jsonl`: every configuration tried, hash-chained and append-only, recorded before its result is used. Some trials name commits that were later rebuilt with a corrected author; [`registry/rewritten-commits.md`](registry/rewritten-commits.md) maps the old ids to the new |
 | `HnswIndex` | HNSW graph index: insert, parallel build, search with a chosen ef, save and load. A seeded single-threaded build is byte-identical on GCC and MSVC, with its hash pinned in the tests |
 | `lodestone_bench_hnsw` | Builds Lodestone's and hnswlib's indexes from the same data and times single-threaded search with their passes interleaved; recall@10 scored from the ids each returns |
 | `scripts/hnsw_repro.sh`, `lodestone.hnsw_repro` | Run the pre-registered comparison with hnswlib, log outside CPU load, record every point in the registry and compute the verdict |
 | `FilterIndex`, filtered `HnswIndex::search` | Labels and one integer attribute per vector; a query filter of any-of labels, all-of labels and a range, combined with AND. The planner counts the passing vectors exactly and probes the pass rate around the node where the query's descent reaches level 0, then scans the passing vectors, walks the graph as hnswlib does, or walks it expanding through neighbours of neighbours that fail the filter (after ACORN-1) |
 | `lodestone.filter_workloads`, `lodestone.yfcc` | Seeded synthetic filter workloads on SIFT and GloVe (random, positively and negatively correlated), and the 1M YFCC subset with its real tags |
 | `lodestone_bench_filter`, `scripts/filter_sweep.sh`, `lodestone.filter_eval`, `lodestone.filter_replay` | Filtered ground truth, the interleaved sweep against hnswlib's filter callback and the ACORN authors' code, calibration of the planner's parameters, and the verdict |
+| `lodestone` Python module | pybind11 bindings to exact search, `HnswIndex`, `FilterIndex` and product quantization, taking NumPy arrays ([`docs/PYTHON.md`](docs/PYTHON.md)) |
+| `ProductQuantizer`, `PqIndex` | k-means codebooks trained in the engine from a seed, asymmetric distances, and graph search over the codes with an optional exact re-rank |
+| `scripts/pq_sweep.sh`, `lodestone.pq_bench` | Run, record and report the comparison of compressed search with FAISS IVF-PQ |
+| `lodestone.embed`, `lodestone.beir`, `lodestone.retrieval` | bge-base embeddings made on the local GPU, the BEIR datasets checked against pinned digests, and nDCG@10 and recall@100 with paired bootstrap intervals |
+| `lodestone.finetune`, `lodestone.ft_verdict` | Fine-tuning on SciFact and NFCorpus under a fixed budget, selection on dev data, and one reading of the test splits |
+| `lodestone.e2e` | What filtered search and compression cost in nDCG@10, against exact search over the same embeddings |
 
 ## Results so far
 
@@ -59,9 +65,48 @@ All three runs, with per-setting tables, are in [`results/hnsw_repro/`](results/
 - **Criterion 1, coverage: passed by both.** Each planner reaches 0.95 at all 120 settings. hnswlib's callback misses it at 13 settings in the second run and 12 in the first, all with labels far from the query.
 - **Criterion 2, at least hnswlib's QPS wherever hnswlib reaches 0.95: failed by both.** v2 fails at 15 of 107 settings, at 0.67 to 0.999 of hnswlib's QPS. v1 failed at 36 of 108, at 0.09 to 0.99. Ten of v2's failures are filters that pass 10–50% of vectors; in eight of them the probe sends some or all queries to the neighbours-of-neighbours walk instead of hnswlib's. The rest are on SIFT with filters near the query at 0.2–5% passing, where hnswlib's walk beats v2's mix of exact scan and walks.
 - **YFCC 1M with its real tags** (no pass bar): Lodestone is faster than hnswlib in all 11 selectivity buckets with either planner. With v2, the ratio runs from 1.04× at 10% passing to over 10,000× at 0.001% passing.
+- **arXiv 1M with its own categories and dates** (768-dimensional embeddings, no pass bar): planner v2 ran with parameters that were not fitted to this set. It reaches 0.95 at all 38 settings and is faster than hnswlib at 34 of the 35 where hnswlib does too; at the other, hnswlib is 4% faster, within the variation between runs. hnswlib was stopped by the 30 s limit per pass at the remaining three.
+
+  | Filter | Passing | Lodestone QPS | hnswlib QPS |
+  |---|---:|---:|---:|
+  | the paper's own category | 2% | 997 | 798 |
+  | the paper's own category | 0.2% | 969 | 375 |
+  | a random category | 5% | 153 | 21 |
+  | a random category | 0.2% | 592 | 7.0 |
+  | dates around the paper's own | 20% | 1,099 | 1,140 |
+  | dates around the paper's own | 1% | 303 | 200 |
 - **ACORN** (the authors' code, no pass bar, first run only): ACORN-γ is faster than planner v1 at 2 of 40 SIFT and GloVe settings measured, ACORN-1 at none. Both miss 0.95 at many settings below their design selectivity.
 
 Per-setting tables, the ablation of the planner's parts and the measurement notes are in [`results/filtered/`](results/filtered/README.md).
+
+**Retrieval quality through the graph: passed.** With bge-base-en-v1.5 embeddings, replacing exact search with the HNSW graph at ef 256 changes nDCG@10 by at most 0.0016 on SciFact, NFCorpus and TREC-COVID. The criterion was ±0.005. Exact search scores 0.7416, 0.3742 and 0.7794, within 0.0021 of the figures Anserini publishes for the same model. Details: [`results/retrieval/`](results/retrieval/README.md).
+
+**Fine-tuning bge-base: failed.** The bar, fixed in advance, was a gain in nDCG@10 on both test sets with a 95% interval above zero.
+
+| Test set | Queries | bge-base nDCG@10 | Fine-tuned | Δ [95% CI] | Outcome |
+|---|---:|---:|---:|---|---|
+| SciFact | 300 | 0.7416 | 0.8065 | +0.0649 [+0.0334, +0.0989] | pass |
+| NFCorpus | 323 | 0.3742 | 0.3803 | +0.0061 [−0.0099, +0.0214] | fail |
+| TREC-COVID (not trained on) | 50 | 0.7794 | 0.7103 | −0.0691 [−0.1153, −0.0221] | regression |
+
+On NFCorpus recall@100 rose by 0.058, but nDCG@10 was the bar. Much of the TREC-COVID drop comes from documents nobody judged, which count as irrelevant: on judged documents alone it is −0.0203 [−0.0567, +0.0218]. Details: [`results/finetune/`](results/finetune/README.md).
+
+**What filters and compression cost a person searching** (bge-base, against exact search):
+
+- **Random filters on TREC-COVID** cost the planner under 0.003 nDCG@10 at every selectivity from 0.5 to 0.01, and every interval includes zero.
+- **Searching compressed vectors alone** costs up to 0.115 nDCG@10 at 48 bytes a vector (TREC-COVID). Re-ranking the best 256 candidates with their full vectors brings the largest loss on any dataset down to 0.0020.
+
+Details, and the same measurements for the fine-tuned model: [`results/e2e/`](results/e2e/README.md).
+
+**Product quantization: much less memory, somewhat slower.** Searching one-byte-per-sub-vector codes on the HNSW graph, then re-ranking with the full vectors, against the same graph on full vectors and against FAISS IVF-PQ (single thread, about a million vectors a set, no pass bar):
+
+| Set, recall@10 | Full vectors: bytes a vector, QPS | Lodestone on codes, re-ranked | FAISS IVF-PQ, re-ranked |
+|---|---|---|---|
+| SIFT-1M, 0.95 | 650 B, 6,201 | 157 B, 4,763 (16-byte codes) | 26 B, 2,507 (16-byte codes) |
+| arXiv-1M (768-d), 0.95 | 3,210 B, 1,312 | 333 B, 1,127 (192-byte codes) | 117 B, 578 (96-byte codes) |
+| GloVe, 0.90 | 538 B, 1,077 | 191 B, 675 (50-byte codes) | 60 B, 870 (50-byte codes) |
+
+Each cell is the fastest setting that reaches the recall, with the bytes its search reads per vector, not counting the full vectors kept for re-ranking. Codes alone never reach 0.90 on any set. FAISS is ahead on GloVe at every recall level both reach. Its codes and lists take less memory than Lodestone's codes and graph at every code size, but on SIFT it also keeps a precomputed table that the figure leaves out (67 B a vector at 16-byte codes). Details: [`results/pq/`](results/pq/README.md).
 
 ## Design notes
 
@@ -132,10 +177,15 @@ The files come from the ANN-benchmarks project. ann-benchmarks.com serves them s
 
 - The hnswlib comparison covers single-threaded search on two datasets at one efConstruction (200). Multi-threaded search throughput isn't measured.
 - The filtered-search planner is slower than hnswlib's filter callback at 15 of the 107 settings where hnswlib reaches recall 0.95 (Phase 3's criterion 2), by up to a third. It chooses between its two walks from a pass rate sampled around one node near the query and from thresholds fitted per dataset, and on filters that pass 10–20% of vectors it often picks the slower one.
-- Filtered-search QPS excludes the time to build each query's allow set, for every method. It is reported separately: 40–457 µs per query on SIFT and 0.18–3.4 ms on YFCC in the second test run, where it exceeds planner v2's search time in every bucket.
+- Filtered-search QPS excludes the time to build each query's allow set, for every method. It is reported separately: 40–457 µs per query on SIFT, 0.18–3.4 ms on YFCC in the second test run, where it exceeds planner v2's search time in every bucket, and 39–347 µs on arXiv.
+- The two arXiv indexes don't fit in this laptop's memory together, so the arXiv filter comparison measures one library at a time instead of interleaving their passes. Ratios within 10% of 1 there are ties.
 - The outside-load check sees only Windows processes. A disturbance inside WSL is not caught; one YFCC bucket was affected this way and is marked in its results.
 - One machine for every measurement; results are not claimed to carry over to other hardware.
 - The distance kernels are float32 only; YFCC's uint8 vectors are converted to float32 before indexing.
+- The BEIR datasets carry no metadata suited to filters, so the end-to-end filter results use random ones. Those are the easy case; filters correlated with the query are measured only on the engine benchmarks.
+- TREC-COVID has 50 test queries, so its intervals are wide.
+- Fine-tuning tried six configurations with one seed each, and the best was at the edge of the grid.
+- Compressed search can't be combined with a filter, and its re-rank keeps the full vectors in memory.
 - The YFCC result uses a 1M subset of the 10M benchmark set with its own ground truth, so it isn't comparable with published 10M results.
 
 ## Licence

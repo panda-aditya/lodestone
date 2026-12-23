@@ -173,7 +173,7 @@ T, K and τ are fitted per dataset by replaying calibration queries (D-055), the
 
 - SIFT-1M (128-d, L2) and GloVe-100 (1.18M, angular), with synthetic attributes (5.2).
 - A 1M subset of BigANN-2023 YFCC (D-022), with its real tags and its own queries (5.3).
-- The real arXiv metadata comes in Phase 4 (D-013). It will use the same protocol, with its own amendment to fix its workloads.
+- The real arXiv metadata comes in Phase 4 (D-013). It uses the same protocol, amended by D-063 (workloads), D-071 (parameters and queries), D-078 (one index in memory at a time) and D-079 (what is measured again).
 
 ### 5.2 Synthetic workloads
 
