@@ -4,7 +4,7 @@ A vector search engine in C++20 with a Python retrieval layer. It is built to an
 
 ## Status
 
-Phases 1 to 6 and 8 of 8 are complete; Phase 7, the report site, is under review. Phase 1 covers the build, CI, distance kernels, dataset tooling, exact search and the trial registry. Phase 2 covers the HNSW index and its comparison with hnswlib, which passed. Phase 3 covers filtered search and its pre-declared evaluation. Two versions of the filtered-search planner each met one of its two pass criteria and failed the other; the second fails it at 15 settings where the first failed at 36. Phase 4 covers the Python bindings, local embeddings and retrieval quality on three BEIR test sets, which passed its criterion. Phase 5 covers a fine-tuned embedding model, which failed its pass bar, and the end-to-end cost of filters and compression. Phase 6 covers product quantization, measured against FAISS IVF-PQ with no pass bar. Phase 8 covers collections that can be changed while they are searched, survive being killed, and can be used over HTTP. The plan is in [`docs/PLAN.md`](docs/PLAN.md) and every decision behind it, with its reason, in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+All eight phases of the plan are complete. Phase 1 covers the build, CI, distance kernels, dataset tooling, exact search and the trial registry. Phase 2 covers the HNSW index and its comparison with hnswlib, which passed. Phase 3 covers filtered search and its pre-declared evaluation. Two versions of the filtered-search planner each met one of its two pass criteria and failed the other; the second fails it at 15 settings where the first failed at 36. Phase 4 covers the Python bindings, local embeddings and retrieval quality on three BEIR test sets, which passed its criterion. Phase 5 covers a fine-tuned embedding model, which failed its pass bar, and the end-to-end cost of filters and compression. Phase 6 covers product quantization, measured against FAISS IVF-PQ with no pass bar. Phase 7 is the report site, with the engine running in the browser. Phase 8 covers collections that can be changed while they are searched, survive being killed, and can be used over HTTP. The plan is in [`docs/PLAN.md`](docs/PLAN.md) and every decision behind it, with its reason, in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## What's here
 
@@ -31,6 +31,7 @@ Phases 1 to 6 and 8 of 8 are complete; Phase 7, the report site, is under review
 | `lodestone.embed`, `lodestone.beir`, `lodestone.retrieval` | bge-base embeddings made on the local GPU, the BEIR datasets checked against pinned digests, and nDCG@10 and recall@100 with paired bootstrap intervals |
 | `lodestone.finetune`, `lodestone.ft_verdict` | Fine-tuning on SciFact and NFCorpus under a fixed budget, selection on dev data, and one reading of the test splits |
 | `lodestone.e2e` | What filtered search and compression cost in nDCG@10, against exact search over the same embeddings |
+| `site/`, `lodestone.demo` | The report site: the curves and tables drawn from the committed result files, and this engine compiled to WebAssembly searching 10,000 arXiv papers in the browser. Its build checks the page's figures against this README and the browser's answers against the native engine's |
 
 ## Results so far
 

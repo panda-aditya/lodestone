@@ -578,6 +578,16 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
   - **Local by default.** It listens on 127.0.0.1 and has no login. To keep web pages on the same machine from reaching it, it checks the `Host` header and requires `Content-Type: application/json` on every `POST`.
 - **Reason:** It is enough to use the collection from any language and to test it from outside the process. Accounts, encryption and several collections are a deployment's concern, better left to a proxy than half built here.
 
+### D-077: The report site and its in-browser demo
+- **Date:** 2026-12-22
+- **Question:** What does the site of D-026 show, and what does the browser search?
+- **Answer:**
+  - **Figures come from the committed result files** at build time. The build fails if a figure on the page and the README disagree.
+  - **The demo is 10,000 arXiv papers**, the first of the set's hash order and so a random sample, with 60 preset queries, their real categories and their dates. Vectors are stored as int8 to keep the download at 10 MB, and the index is built from exactly those rounded vectors.
+  - **The browser must agree with the native engine.** The WebAssembly build has to arrive at the native index checksum and return the same ids for all 960 preset searches, or the site is not published.
+  - **The planner's thresholds in the demo are illustrative**, set for a collection this small and not fitted; the page says that a scan is often quickest at this size.
+- **Reason:** A reader can try a filter and see which plan ran, and nothing on the page can drift from what was measured.
+
 ### D-078: The arXiv filter sweep is measured again, one index in memory at a time
 - **Date:** 2026-12-22
 - **Question:** The first arXiv filter run (study `filter-arxiv`) reported Lodestone scanning 1,160 vectors at 9.9 QPS on `date-rand` and at 1,636 QPS on `date-own`. What went wrong, and how is it measured instead?
