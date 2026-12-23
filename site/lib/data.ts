@@ -1,5 +1,6 @@
 // data/report.json as scripts/load-data.mjs writes it.
 import raw from "@/data/report.json";
+import type { Region } from "@/lib/pins/shapes";
 
 export type Gain = { delta: number; low: number; high: number };
 export type Repro = {
@@ -59,7 +60,7 @@ export type Report = {
   };
   pq: { levels: number[]; families: PqFamily[] } | null;
   registry: { trials: number; head: string; seq: number; studies: { study: string; trials: number; first: string; last: string }[] };
-  demo: { papers: number; dim: number } | null;
+  demo: { papers: number; dim: number; query: string; category: string; regions: Region[] } | null;
 };
 
 export const report = raw as unknown as Report;

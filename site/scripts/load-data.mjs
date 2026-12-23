@@ -129,7 +129,35 @@ const registry = {
 };
 
 const demoMeta = path.join(site, "public", "demo", "meta.json");
-const demo = existsSync(demoMeta) ? (({ papers, dim }) => ({ papers, dim }))(JSON.parse(readFileSync(demoMeta, "utf8"))) : null;
+const demo = existsSync(demoMeta) ? demoOf(JSON.parse(readFileSync(demoMeta, "utf8"))) : null;
+
+/** The demo's size, its first query, and where some subjects lie on its map (the middle of a category's papers). */
+function demoOf(meta) {
+  const COLS = 125; // python/lodestone/demo_map.py
+  const map = readFileSync(path.join(site, "public", "demo", "map.bin"));
+  const cell = new Map(Array.from({ length: meta.papers }, (_, c) => [map.readUInt16LE(2 * c), c]));
+  const middle = (xs) => xs.sort((a, b) => a - b)[xs.length >> 1];
+  const subjects = {
+    "cs.CV": "Computer vision",
+    "quant-ph": "Quantum physics",
+    "math.AG": "Algebraic geometry",
+    "gr-qc": "Gravity",
+    "cs.CL": "Language",
+    "astro-ph.GA": "Galaxies",
+    "cond-mat.mtrl-sci": "Materials",
+    "math.PR": "Probability",
+    "cs.CR": "Security",
+    "hep-ex": "Particle physics",
+  };
+  const regions = Object.entries(subjects).map(([category, name]) => {
+    const label = meta.names.indexOf(category);
+    const cells = [];
+    for (let p = 0; p < meta.papers; p++) if (meta.labels.slice(meta.offsets[p], meta.offsets[p + 1]).includes(label)) cells.push(cell.get(p));
+    return { name, i: middle(cells.map((c) => c % COLS)), j: middle(cells.map((c) => Math.floor(c / COLS))) };
+  });
+  const first = meta.queries[0];
+  return { papers: meta.papers, dim: meta.dim, query: first.title, category: meta.names[first.label], regions };
+}
 
 mkdirSync(path.join(site, "data"), { recursive: true });
 writeFileSync(
