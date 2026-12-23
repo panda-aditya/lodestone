@@ -151,6 +151,29 @@ if(LODESTONE_BUILD_BENCH)
     endif()
 endif()
 
+# Python bindings (module lodestone._core, D-057). Off by default so the C++
+# builds need neither Python nor pybind11. scikit-build-core turns it on when it
+# builds the wheel (pyproject.toml); a development build passes pybind11's CMake
+# directory itself, as docs/PYTHON.md shows.
+option(LODESTONE_BUILD_PYTHON "Build the pybind11 module lodestone._core" OFF)
+if(LODESTONE_BUILD_PYTHON)
+    find_package(Python 3.12 REQUIRED COMPONENTS Interpreter Development.Module)
+    find_package(pybind11 CONFIG REQUIRED)
+    # The core library is linked into a shared module, so it must be position independent.
+    set_target_properties(lodestone_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    pybind11_add_module(_core MODULE src/python/module.cpp)
+    target_link_libraries(_core PRIVATE lodestone_core)
+    # A development build drops the module next to the Python sources, where
+    # `import lodestone._core` finds it (the file is git-ignored).
+    set(LODESTONE_PYTHON_OUTPUT_DIR "" CACHE PATH "Directory to place the built module in")
+    if(LODESTONE_PYTHON_OUTPUT_DIR)
+        set_target_properties(_core PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${LODESTONE_PYTHON_OUTPUT_DIR}")
+    endif()
+    if(SKBUILD)
+        install(TARGETS _core LIBRARY DESTINATION lodestone)
+    endif()
+endif()
+
 if(LODESTONE_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)

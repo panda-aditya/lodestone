@@ -14,13 +14,46 @@ dev = [
     "h5py>=3.12",
     "mypy>=1.13",
     "numpy>=2.0",
+    "pybind11>=3.0",
     "pytest>=8.3",
     "ruff>=0.8",
+    "scikit-build-core>=0.11",
+]
+# The retrieval layer (Phases 4-5, D-058): embedding and fine-tuning on the GPU.
+# Not installed by default, so CI and the engine's tools stay light:
+# `uv sync --group ml` on the machine that embeds.
+ml = [
+    "pyarrow>=18",
+    "sentence-transformers>=5.0",
+    "torch>=2.9",
 ]
 
+[build-system]
+requires = ["scikit-build-core>=0.11", "pybind11>=3.0"]
+build-backend = "scikit_build_core.build"
+
+[tool.scikit-build]
+wheel.packages = ["python/lodestone"]
+cmake.build-type = "Release"
+build.targets = ["_core"]
+
+[tool.scikit-build.cmake.define]
+LODESTONE_BUILD_PYTHON = "ON"
+LODESTONE_BUILD_TESTS = "OFF"
+LODESTONE_BUILD_APPS = "OFF"
+
 [tool.uv]
-# Not built as a package yet: the Python bindings (Phase 4) add a build backend.
+# uv does not build the package on `uv sync`: development builds the module in
+# place with CMake (docs/PYTHON.md), and `uv build` makes the wheel.
 package = false
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu130", marker = "sys_platform == 'linux'" }]
 
 [tool.pytest.ini_options]
 testpaths = ["python/tests"]

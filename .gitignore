@@ -40,3 +40,7 @@ Thumbs.db
 
 # Lock file held while a trial is appended.
 registry/*.lock
+
+# Python extension modules built in place for development (docs/PYTHON.md).
+python/lodestone/_core*.so
+python/lodestone/_core*.pyd
