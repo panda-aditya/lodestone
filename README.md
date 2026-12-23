@@ -4,7 +4,7 @@ A vector search engine in C++20 with a Python retrieval layer. It is built to an
 
 ## Status
 
-Phase 1 of 8 is complete: the build, CI, distance kernels, dataset tooling, exact search and the trial registry. There is no approximate index yet, so there are no speed results. The plan is in [`docs/PLAN.md`](docs/PLAN.md) and every decision behind it, with its reason, in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+Phases 1 and 2 of 8 are complete. Phase 1 covers the build, CI, distance kernels, dataset tooling, exact search and the trial registry. Phase 2 covers the HNSW index and its comparison with hnswlib, which passed. Phase 3, filtered search, has started with its design and evaluation protocol. The plan is in [`docs/PLAN.md`](docs/PLAN.md) and every decision behind it, with its reason, in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## What's here
 
@@ -17,10 +17,28 @@ Phase 1 of 8 is complete: the build, CI, distance kernels, dataset tooling, exac
 | `lodestone.datasets` | Downloads the ANN-benchmarks SIFT-128 and GloVe-100 sets, checks them against pinned SHA-256 digests and converts them |
 | `lodestone.gt_check` | Compares Lodestone's exact neighbours with the ones ANN-benchmarks ships |
 | Trial registry | `registry/trials.jsonl`: every configuration tried, hash-chained and append-only, recorded before its result is used |
+| `HnswIndex` | HNSW graph index: insert, parallel build, search with a chosen ef, save and load. A seeded single-threaded build is byte-identical on GCC and MSVC, with its hash pinned in the tests |
+| `lodestone_bench_hnsw` | Builds Lodestone's and hnswlib's indexes from the same data and times single-threaded search with their passes interleaved; recall@10 scored from the ids each returns |
+| `scripts/hnsw_repro.sh`, `lodestone.hnsw_repro` | Run the pre-registered comparison with hnswlib, log outside CPU load, record every point in the registry and compute the verdict |
 
 ## Results so far
 
 **Ground truth.** Lodestone's exact search was checked against the neighbour lists ANN-benchmarks ships: 10,000 queries, top 100, on SIFT-128 and GloVe-100. There were no disagreements. Every list that differs differs only in tied neighbours: the same distance at every rank, recomputed in float64. The output is byte-identical with 5 or 16 threads and with AVX2 or AVX-512 kernels. Details, commands and hashes: [`results/gt_check/`](results/gt_check/README.md).
+
+**HNSW against hnswlib: reproduced.**
+
+- **The claim** (D-012; protocol fixed in advance in [`docs/HNSW_REPRODUCTION.md`](docs/HNSW_REPRODUCTION.md)): at equal recall@10, Lodestone's single-threaded QPS is at least 80% of hnswlib v0.8.0's. It is tested on SIFT-128 and GloVe-100, for M = 8, 16, 32 and 48, at every recall level from 0.80 to 0.99 that both libraries reach.
+- **The result** (run 3, 2026-12-16):
+  - The smallest ratio of Lodestone's QPS to hnswlib's is 0.977, on SIFT M 48 at recall 0.97.
+  - The median ratio per setting runs from 1.014 to 1.091.
+  - The two libraries' timed passes were interleaved in one process, and outside CPU load was logged and checked (D-043).
+- **Build.** Lodestone's 8-thread build was faster than hnswlib's at every setting, for example 121 s against 154 s on SIFT M 32. Its index is 7–8 MiB smaller.
+- **Earlier runs.**
+  - Run 1 also passed, but some of its hnswlib timings were disturbed.
+  - Run 1 exposed a lost-link bug in Lodestone's parallel build, now fixed (D-042).
+  - Run 2 was disturbed by other work on the laptop and gave no verdict.
+
+All three runs, with per-setting tables, are in [`results/hnsw_repro/`](results/hnsw_repro/README.md).
 
 ## Design notes
 
@@ -89,7 +107,8 @@ The files come from the ANN-benchmarks project. ann-benchmarks.com serves them s
 
 ## Limits
 
-- No approximate index yet: exact search only.
+- The hnswlib comparison covers single-threaded search on two datasets at one efConstruction (200). Multi-threaded search throughput isn't measured.
+- HNSW only, with no filters yet (Phase 3).
 - One machine for every measurement; results are not claimed to carry over to other hardware.
 - The distance kernels are float32 only; uint8 vectors (YFCC) are read but not yet searched.
 
