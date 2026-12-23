@@ -6,6 +6,8 @@
  * under the site's base path. Calls return { ok }; a refused input is { ok: false, message }, not an exception.
  */
 
+import { type Source, similarities } from "@/lib/papers";
+
 export const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 export type Plan = "auto" | "exact" | "traverse" | "navigate";
@@ -59,7 +61,9 @@ export interface Meta {
 export interface Engine {
   meta: Meta;
   checksum: string;
-  search(query: number, request: Omit<Request, keyof Meta["planner"]>): Answer;
+  search(query: Source, request: Omit<Request, keyof Meta["planner"]>): Answer;
+  /** cosine similarity of the query to every paper, for the map */
+  similar(query: Source): Float32Array;
 }
 
 async function fetched(name: string): Promise<Response> {
@@ -83,14 +87,18 @@ export async function loadEngine(): Promise<Engine> {
     Uint32Array.from(meta.offsets), Uint32Array.from(meta.labels), Int32Array.from(meta.days),
   );
   if (!loaded.ok) throw new Error(loaded.message);
-  const all = new Int8Array(queries);
+  const presets = new Int8Array(queries);
+  const papers = new Int8Array(vectors);
+  const row = (m: Int8Array, i: number) => m.slice(i * meta.dim, (i + 1) * meta.dim);
+  const vector = (q: Source) => ("preset" in q ? row(presets, q.preset) : row(papers, q.paper));
   return {
     meta,
     checksum: loaded.checksum,
     search(q, request) {
-      const r = demo.search(all.slice(q * meta.dim, (q + 1) * meta.dim), { ...request, ...meta.planner });
+      const r = demo.search(vector(q), { ...request, ...meta.planner });
       if (!r.ok) throw new Error(r.message);
       return r;
     },
+    similar: (q) => similarities(papers, vector(q)),
   };
 }

@@ -603,3 +603,13 @@ Facts measured on the laptop, not decisions. They bound dataset sizes.
 - **Question:** In the sweep of D-078, two of hnswlib's three passes at ef 10 on `date-own` 5% were slow, so its median was 403 QPS against 637 for its fastest pass, and slower than ef 16. The paging check did not flag the cell. Is the rule right?
 - **Answer:** No. It averaged the page-in rate over both libraries, although each now runs in its own process. In runs that log paging, a cell is measured again, for both libraries, when either library's own mean is above 2,000 pages a second, or when any point's median is below 80% of its fastest pass. This was decided after seeing the results. It adds two cells, `date-own` at 20% and 5%, to the one already measured again (`cat-rand` 1%). As in D-043, the second measurement is the one used, whichever library it favours, and both are in the registry. The sweep's own check then measured `date-own` 20% a third time, because one of hnswlib's points there (ef 10, at recall 0.88) was slow again; that measurement is not used.
 - **Reason:** The disturbed point understates the baseline, and a comparison should not gain from that. A median of three only protects against one slow pass.
+
+### D-080: 3D figures on the report site
+- **Date:** 2026-12-23
+- **Question:** The author's other reports draw some of their figures as fields of lit pins. Which of Lodestone's should be, and how?
+- **Answer:** Two, where the third dimension carries data. Everything else stays a flat chart or a table.
+  - **The demo's collection.** One pin per paper, similar papers near each other. Height is similarity to the query, papers the filter rules out lie flat, and the results are orange. Before the engine is loaded it shows the native engine's answer to the first preset search; after that it follows the reader, who can click a paper to search from it.
+  - **Every filter setting of SIFT and GloVe.** 120 blocks, whose height is the ratio of the two speeds on a log scale. The 15 settings where hnswlib is faster and the 13 it never reaches have their own colours, and the legend counts them.
+  - **The paper layout** (`python/lodestone/demo_map.py`) is a seeded t-SNE moved onto a grid. It is only for looking at: no search or measurement uses it. `map.bin` is committed and not rebuilt in CI, and a test checks it against the native engine's answers.
+  - **The same drawing code as the Fulcrum and Praxis reports**, with three.js 0.160.0 as there. Without WebGL the figures are drawn flat, and the numbers are also in the text and tables.
+- **Reason:** The map shows what a filter does to a search, which a list of ten titles can't, and the blocks show at a glance where Lodestone wins, where it loses, and where the baseline fails.

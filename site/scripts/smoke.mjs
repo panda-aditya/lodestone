@@ -20,7 +20,13 @@ try {
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto(`http://127.0.0.1:${port}/`);
 
-  // nothing of the demo is fetched until it is asked for
+  // before the engine is loaded, both 3D figures are drawn (flat, where there is no WebGL)
+  for (const id of ["papers-field", "filter-field"]) {
+    await page.getByTestId(id).scrollIntoViewIfNeeded();
+    await page.getByTestId(id).locator("canvas").first().waitFor();
+  }
+
+  // the engine is not fetched until it is asked for
   const wasm = page.waitForResponse((r) => r.url().endsWith("/wasm/lodestone.wasm"));
   await page.getByRole("button", { name: /Load the index/ }).click();
   const w = await wasm;
@@ -43,6 +49,23 @@ try {
   const years = await results.locator("ol li span").allInnerTexts();
   if (!years.length || years.some((y) => Number(y.slice(0, 4)) < 2018)) fail(`papers before 2018 passed the filter: ${years}`);
 
+  // a click on a pin searches from that paper; without WebGL there are no pins to click
+  const field = page.getByTestId("papers-field");
+  const pins = field.locator("canvas.pin-canvas");
+  let picked = "no WebGL, so no pins to click";
+  if (await pins.count()) {
+    await page.getByLabel("First posted").selectOption({ index: 0 });
+    await pins.scrollIntoViewIfNeeded();
+    const box = await pins.boundingBox();
+    const chosen = () => page.getByLabel("Find papers like").evaluate((s) => [s.value, s.selectedOptions[0].textContent.trim()]);
+    await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.6);
+    await page.waitForFunction(() => document.querySelector("[data-testid=demo-results] select").value === "-1", null, { timeout: 15000 });
+    const [, title] = await chosen();
+    const near = await results.locator("ol li a").allInnerTexts();
+    if (near.length !== 10 || near.some((t) => t.trim() === title)) fail(`searching from "${title}" returned\n${near.join("\n")}`);
+    picked = "a paper picked on the map can be searched from";
+  }
+
   // a chart answers the keyboard, and the dataset can be switched
   await page.locator("#filters svg").first().focus();
   await page.keyboard.press("ArrowRight");
@@ -56,7 +79,7 @@ try {
   if (wide > 0) fail(`the page is ${wide}px too wide at 375px`);
 
   if (errors.length) fail(`errors on the page:\n${errors.join("\n")}`);
-  console.log(`smoke: index ${expected.checksum} loaded, filtered search matches the native engine, charts and phone width fine`);
+  console.log(`smoke: index ${expected.checksum} loaded, filtered search matches the native engine, ${picked}, charts and phone width fine`);
 } finally {
   await browser.close();
   server.close();

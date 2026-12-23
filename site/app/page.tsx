@@ -1,6 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import Demo from "@/components/Demo";
+import { FilterField } from "@/components/Fields";
 import Picker from "@/components/Picker";
 import Plot, { Legend } from "@/components/Plot";
 import { Block, Footer, type Section, SiteHeader, Source, Stat } from "@/components/Site";
@@ -253,7 +254,7 @@ if (demo) {
         their real categories and dates to filter by.
       </>
     ),
-    body: <Demo megabytes={demoMegabytes()} />,
+    body: <Demo megabytes={demoMegabytes()} first={demo} regions={demo.regions} />,
   });
 }
 
@@ -314,6 +315,7 @@ sections.push({
           vectors through, where the simpler walk is the better choice and the planner doesn&apos;t always make it.
         </p>
       </div>
+      <FilterField cells={filtered.cells.filter((c) => c.dataset !== "yfcc-1m")} />
       <Picker
         label="Dataset"
         panels={["sift-128-euclidean", "glove-100-angular", "arxiv-1m"]
